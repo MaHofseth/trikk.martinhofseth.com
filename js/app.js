@@ -41,10 +41,10 @@ const km = m => { const k = m / 1000; return k === 0 ? "0" : k < 10 ? k.toFixed(
 const map = $("#map"), canvas = $("#base"), ctx = canvas.getContext("2d"), world = $("#world"), over = $("#over"), callouts = $("#callouts");
 const view = { x: 0, y: 0, s: .05 }; let W = 0, H = 0, follow = true, year = Y0, anim = 0, focusIds = null;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","built","block","water","wood","park","road","road2","rail","place"]) C[k] = css("--" + k); };
+let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","block","water","wood","park","road","road2","rail","place"]) C[k] = css("--" + k); };
 const P = {}; for (const k of ["sea","lakes","wood","park","river"]) P[k] = new Path2D(B[k]);
 /* Dated parts of the background: [from, path], railways [from, to, path], and water that has since been filled in [until, path]. 0 = there before 1875. */
-const past = window.HISTORY, H0 = {}; for (const k of ["blocks","built","streets","roadMinor","roadMajor","rail","sea"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: new Path2D(r.at(-1)) }));
+const past = window.HISTORY, H0 = {}; for (const k of ["blocks","streets","roadMinor","roadMajor","rail","sea"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: new Path2D(r.at(-1)) }));
 const then = k => H0[k].filter(r => k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b));
 const [bx0, by0, bx1, by1] = B.box;
 const toScreen = (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2];
@@ -73,8 +73,8 @@ function drawBase() {
   ctx.lineJoin = ctx.lineCap = "round";
   const fill = (k, c) => { ctx.fillStyle = c; ctx.fill(P[k], "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const r of P[k] ? [{ p: P[k] }] : then(k)) ctx.stroke(r.p); };
   const fillThen = (k, c) => { ctx.fillStyle = c; for (const r of then(k)) ctx.fill(r.p, "evenodd"); };
-  fillThen("built", C.built); if (s > .1) line("streets", C.land, Math.min(9, 11 * s));   // from 1970 streets are cut out of the built-up area; before that the blocks are traced from the old maps
   fill("wood", C.wood); fill("park", C.park); fillThen("blocks", C.block); fill("sea", C.water); fill("lakes", C.water); fillThen("sea", C.water); line("river", C.water, Math.max(1.4, 9 * s * 1.6));
+  if (s > .1) line("streets", C.road, Math.max(.6, Math.min(3, 5 * s)));   // from 1970; before that the old maps show the streets themselves
   line("roadMinor", C.road, Math.max(.7, Math.min(4, 10 * s))); line("roadMajor", C.road, Math.max(1, Math.min(4, 12 * s))); line("rail", C.rail, .8);
   const fade = Math.min(1, (s - .07) / .06), m = fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
   drawPlaces(dpr);
@@ -278,7 +278,7 @@ function drawPanel() {
 }
 /* Line list and city figures: exact year when known, otherwise the closest earlier list, clearly labelled. */
 function drawFacts() {
-  const f = $("#facts"), num = v => v >= 1e6 ? T.million((v / 1e6).toFixed(v < 1e7 ? 1 : 0).replace(".", T.decimal)) : v.toLocaleString(T.locale); f.replaceChildren(); const pop = N.stats.pop[year]; const box = $("#pop"), asOf = N.stats.popAt?.[year], when = asOf ? T.popAt(fmtDate(asOf).replace(/(\p{L}{3})\p{L}* \d{4}$/u, "$1")) : ""; box.hidden = !pop; if (pop) { $("#pop b").textContent = T.pop(num(pop)); $("#pop small").textContent = when; }
+  const f = $("#facts"), num = v => v >= 1e6 ? T.million((v / 1e6).toFixed(v < 1e7 ? 1 : 0).replace(".", T.decimal)) : v.toLocaleString(T.locale); f.replaceChildren(); const pop = N.stats.pop[year]; const box = $("#pop"), asOf = N.stats.popAt?.[year], when = asOf ? T.popAt(fmtDate(asOf).replace(/(\p{L}{3})\p{L}* \d{4}$/u, "$1")) : ""; box.hidden = !pop; if (pop) { $("#pop b").textContent = num(pop); $("#pop span").textContent = T.people; $("#pop small").textContent = when; }
   const rows = [[T.byTram, N.stats["tram passengers"][year] && num(N.stats["tram passengers"][year])], [T.byCity, N.stats.city?.[year] && num(N.stats.city[year])], [T.bySuburban, N.stats["suburban railway passengers"][year] && num(N.stats["suburban railway passengers"][year])], [T.byMetro, N.stats["metro passengers"][year] && num(N.stats["metro passengers"][year])]].filter(r => r[1]);
   if (rows.length) f.append(el("h2", { textContent: T.journeys(year) }), el("div", {}, ...rows.map(([k, v]) => el("div", { className: "fact" }, el("span", { textContent: k }), el("b", { textContent: v })))));
   for (const [title, pick] of [[T.tramLines, m => m !== "metro"], [T.metroLines, m => m === "metro"]]) {

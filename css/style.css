@@ -1,13 +1,13 @@
 :root{
   color-scheme:light dark;
-  --land:#f1f3f0; --built:#e4dfd4; --block:#e3ddd2; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#d0d3cf; --road2:#bdc3c1; --rail:#a9b1b2; --place:#5d6b72;
+  --land:#f1f3f0; --block:#e3ddd2; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#d0d3cf; --road2:#bdc3c1; --rail:#a9b1b2; --place:#5d6b72;
   --panel:#ffffff; --ink:#15222b; --ink2:#50606a; --line:#d8dedf; --hover:#eef2f3; --accent:#15222b;
   --horse:#6b3a1a; --ks:#5a8500; --kks:#a8143c; --tram:#1c6ddd; --suburban:#b87400; --metro:#cf2447; --open:#00875a; --close:#7a4fc0; --ghost:#8b979d;
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
   --txt:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
-  --land:#171d21; --built:#2a3338; --block:#2b353b; --water:#0e2532; --wood:#1b2723; --park:#20302a; --road:#3a454c; --road2:#4a565e; --rail:#5c6972; --place:#93a2aa;
+  --land:#171d21; --block:#2b353b; --water:#0e2532; --wood:#1b2723; --park:#20302a; --road:#3a454c; --road2:#4a565e; --rail:#5c6972; --place:#93a2aa;
   --panel:#11161a; --ink:#e9eff2; --ink2:#a3b1b9; --line:#2b353b; --hover:#1d252a; --accent:#e9eff2;
   --horse:#eac7ae; --ks:#b4e04a; --kks:#f0524a; --tram:#4a93f5; --suburban:#c98a1b; --metro:#ec4a66; --open:#1fa574; --close:#9a78e0; --ghost:#6b7981;
 }}
@@ -31,7 +31,7 @@ h1{font-size:17px;font-weight:700;margin:0}
 #panel section{overflow-y:auto;padding:14px 22px 28px;min-height:0;flex:1}
 .yearhead{display:grid;grid-template-columns:134px 1fr;gap:12px;align-items:start;min-height:112px}   /* room for the longest period text, so nothing below moves between years */
 #year{font:700 86px/.86 var(--num);letter-spacing:-.01em;font-variant-numeric:tabular-nums;padding-top:10px}
-#pop{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;font-size:14px;line-height:20px;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:4px} #pop[hidden]{display:none} #pop b{font-weight:600;white-space:nowrap} #pop small{white-space:nowrap;font-size:12px;line-height:14px;margin-bottom:-10px;color:var(--ink2)}
+#pop{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;font-size:14px;line-height:20px;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:4px} #pop[hidden]{display:none} #pop b{font-weight:600} #pop span{font-size:13px;color:var(--ink2)} #pop small{white-space:nowrap;font-size:12px;line-height:14px;margin-bottom:-10px;color:var(--ink2)}
 #fold{position:absolute;right:14px;top:49px;width:34px;height:34px;display:grid;place-items:center;border-radius:7px;color:var(--ink2)} #fold:hover{background:var(--hover);color:var(--ink)} #fold svg{fill:none;stroke:currentColor;stroke-width:1.7}
 @media (min-width:821px){
   .folded#app{grid-template-columns:minmax(0,1fr)}
@@ -43,6 +43,10 @@ h1{font-size:17px;font-weight:700;margin:0}
 }
 .era{padding-top:8px;margin-bottom:-8px;font-size:13px;line-height:1.4;color:var(--ink2)}
 .era strong{display:block;color:var(--ink);font-size:14px}
+/* Cut the empty space above and below the letters, so the heading starts level with the top of the digits in any font. */
+@supports (text-box:trim-both cap alphabetic){
+  #year{text-box:trim-both cap alphabetic;padding-top:0} #era-name{text-box:trim-start cap alphabetic} .era{padding-top:0;margin-bottom:0} .yearhead{padding-top:8px;min-height:116px} #pop{margin-top:12px} #pop small{margin:0}
+}
 #totals{margin:12px 0 4px;display:grid;gap:2px}
 .tot{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;font-size:14px;padding:3px 0}
 .tot b{font-variant-numeric:tabular-nums;font-weight:600}
@@ -142,7 +146,7 @@ a{color:var(--tram)}
   #app{height:auto;display:flex;flex-direction:column}
   /* title, year and population come first, then the map. The panel's children join the page order directly */
   #panel,#view-year:not([hidden]){display:contents}
-  #panel header{padding-top:14px} .yearhead{padding:9px 22px 10px;min-height:133px}
+  #panel header{padding-top:14px} .yearhead{padding:16px 22px 10px;min-height:134px}
   #map{order:1;flex:none;height:min(56dvh,82vw);border-top:1px solid var(--line)} #time{order:2;position:sticky;top:0;z-index:4;padding:8px 14px 6px}
   #fold{display:none}
   #panel section{order:4;overflow:visible} #view-year>:not(.yearhead){order:4;margin-inline:22px} #facts{margin-bottom:28px}
@@ -150,6 +154,6 @@ a{color:var(--tram)}
   #legend{order:3;position:static;box-shadow:none;border-radius:0;border-block:1px solid var(--line);font-size:12.5px;padding:12px 22px;gap:10px} #legend .grp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px}
   #credit{left:8px;font-size:10px} .call{font-size:12px;max-width:150px;padding:4px 8px 5px}
 }
-@media (max-width:374px){#panel header,.yearhead{padding-inline:16px} .yearhead{grid-template-columns:118px 1fr} #year{font-size:74px} #pop{font-size:12.5px} .era{font-size:12px} .era strong{font-size:13px}}
-@media (max-width:340px){.yearhead{min-height:138px}}
+@media (max-width:374px){#panel header,.yearhead{padding-inline:16px} .yearhead{grid-template-columns:118px 1fr} #year{font-size:74px} #pop{font-size:12.5px;column-gap:3px} #pop span{font-size:12px} .era{font-size:12px} .era strong{font-size:13px}}
+@media (max-width:340px){.yearhead{min-height:142px}}
 @media (prefers-reduced-motion:reduce){.seg.new .halo.go{animation:none}}

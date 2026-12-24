@@ -58,14 +58,11 @@ function clampView() {
 /* The scanned maps themselves, used as background until 1969: [first year, file, x0, y0, x1, y1]. */
 const SCANS = [[0, "1881", -4000, -4300, 3600, 3100], [1896, "1913", -5800, -8400, 9400, 3700], [1932, "1932", -5800, -8400, 9400, 3700], [1949, "1949", -5800, -8400, 9400, 3700], [1970, null]];
 let useScan = true; const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
-/* Tones a sheet towards the land colour so the lines stand out, and inverts it in dark mode. */
+/* Every sheet is recoloured beforehand in the light and the dark palette (tools/background/recolor.py). */
 function sheet(name) {
-  const q = sheets[name] ||= { img: null, key: null, cv: null };
-  if (!q.img) { q.img = new Image(); q.img.onload = () => { q.ok = true; repaint(); }; q.img.src = `maps/${name}.webp${I18N.v}`; }
-  if (!q.ok) return null; if (q.key === C.land) return q.cv;
-  const c = q.cv = q.cv || document.createElement("canvas"), g = c.getContext("2d"), dark = parseInt(C.land.slice(1, 3), 16) < 128; c.width = q.img.width; c.height = q.img.height;
-  const op = (o, a, f) => { g.globalCompositeOperation = o; g.globalAlpha = a; if (f) { g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); } else g.drawImage(q.img, 0, 0); };
-  op("source-over", 1); if (dark) { op("saturation", 1, "#888"); op("difference", 1, "#fff"); } op("source-over", dark ? .62 : .42, C.land); op("destination-in", 1); q.key = C.land; return c;
+  const f = name + (parseInt(C.land.slice(1, 3), 16) < 128 ? "-dark" : ""), q = sheets[f] ||= new Image();
+  if (!q.src) { q.onload = () => { q.ok = true; repaint(); }; q.src = `maps/${f}.webp${I18N.v}`; }
+  return q.ok ? q : null;
 }
 const backgroundText = () => T.background(useScan && scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]);
 function drawBase() {
@@ -299,9 +296,11 @@ function buildAbout() { const v = $("#view-about"); v.innerHTML = X.about; const
 function tab(id) { for (const k of ["year", "all", "about"]) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } }
 for (const k of ["year", "all", "about"]) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = ["year", "all", "about"], i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + 3) % 3]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
+/* Who ran the light rail lines this year, in the order they started. */
+const suburbanCompanies = st => [...new Set(segs.map((s, i) => [s, st[i]]).filter(([, t]) => t.live && !t.susp && t.mode === "suburban").sort((a, b) => a[0].open < b[0].open ? -1 : 1).map(([s]) => (s.op.findLast(([d]) => yr(d) <= year)?.[1] || "").replace(/ \(.*\)/, "").replace("A/S ", "")).filter(Boolean))].join(", ");
 function drawLegend() {
   const l = $("#legend"), st = segs.map(s => stateAt(s, year)), row = (m, t, show, small) => show && el("div", {}, swatch(m), el("span", { textContent: t }, small ? el("small", { textContent: small }) : null)), co = companies(year); const keep = l.querySelector("input")?.checked ?? true;
-  l.replaceChildren(...[...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], T.company[c][1])), row("tram", T.legend.tram, st.some(t => t.live && t.mode === "tram" && !t.horse && !t.co && !t.susp)), row("suburban", T.legend.suburban, st.some(t => t.live && t.mode === "suburban" && !t.susp)), row("metro", T.legend.metro, st.some(t => t.live && t.mode === "metro" && !t.susp)), row("depot", T.legend.depot, segs.some((s, i) => s.depot && st[i].live)), row("new", T.legend.new(year), st.some(t => t.isNew && t.live || t.conv || t.elec || t.back)), row("stopped", T.legend.stopped(year), st.some(t => t.stopped)), row("gone", T.legend.gone(year), st.some(t => t.gone)), row("susp", T.legend.susp, st.some(t => t.susp))].filter(Boolean));
+  l.replaceChildren(...[...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], T.company[c][1])), row("tram", T.legend.tram, st.some(t => t.live && t.mode === "tram" && !t.horse && !t.co && !t.susp)), row("suburban", T.legend.suburban, st.some(t => t.live && t.mode === "suburban" && !t.susp), suburbanCompanies(st)), row("metro", T.legend.metro, st.some(t => t.live && t.mode === "metro" && !t.susp)), row("depot", T.legend.depot, segs.some((s, i) => s.depot && st[i].live)), row("new", T.legend.new(year), st.some(t => t.isNew && t.live || t.conv || t.elec || t.back)), row("stopped", T.legend.stopped(year), st.some(t => t.stopped)), row("gone", T.legend.gone(year), st.some(t => t.gone)), row("susp", T.legend.susp, st.some(t => t.susp))].filter(Boolean));
   const c = el("input", { type: "checkbox", checked: keep }); c.onchange = () => map.classList.toggle("hideghost", !c.checked); l.append(el("label", { hidden: !st.some(t => t.past) }, c, el("span", { textContent: T.legend.ghost })));
   const o = el("input", { type: "checkbox", checked: useScan }); o.onchange = () => { useScan = o.checked; $("#bg").textContent = backgroundText(); paint(); }; if (scanOf(year)[1]) l.append(el("label", {}, o, el("span", { textContent: T.legend.scan })));
 }
@@ -310,14 +309,14 @@ function drawLegend() {
 const range = $("#range"), track = $("#track"), bars = $("#bars"); const THUMB = 16;
 const tx = y => THUMB / 2 + (y - Y0) / (Y1 - Y0) * (track.clientWidth - THUMB);
 function drawBars() {
-  bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, base = h * .6, up = base - 32, max = Math.max(...perYear.map(r => Math.max(r.up, r.down))), k = Math.min(up, h - base - 20) / max, ku = up / max, unit = Math.min(k * 1.7, ku), bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
-  const scale = Math.min(up / Math.max(...perYear.map(r => r.up)), (h - base - 19) / Math.max(1, ...perYear.map(r => r.down)));
-  bars.append(sv("rect", { id: "cursor", x: 0, y: 24, width: 2, height: h - 42, rx: 1, style: "fill:var(--ink)" }), sv("path", { d: `M${THUMB / 2} ${base}H${w - THUMB / 2}`, style: "stroke:var(--line);stroke-width:1" }));
+  bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
+  const scale = Math.min(up / Math.max(...perYear.map(r => r.up)), (area - base - 1) / Math.max(1, ...perYear.map(r => r.down)));
+  bars.append(sv("rect", { id: "cursor", x: 0, y: 0, width: 2, height: h - 20, rx: 1, style: "fill:var(--ink)" }), sv("path", { d: `M${THUMB / 2} ${base}H${w - THUMB / 2}`, style: "stroke:var(--line);stroke-width:1" }));
   for (const r of perYear) { const x = tx(r.y) - bw / 2; if (r.up) { const v = Math.max(1.5, r.up * scale); bars.append(sv("rect", { x, y: base - v - .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--open)" })); } if (r.down) { const v = Math.max(1.5, r.down * scale); bars.append(sv("rect", { x, y: base + .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--close)" })); } }
-  const step = w < 560 ? 25 : 10; for (let y = 1875; y <= Y1; y++) if (y === 1875 || y === Y1 || (y % step === 0 && y > 1880 + (step === 25 ? 5 : 0) && y < Y1 - (step === 25 ? 10 : 5))) { const t = sv("text", { x: tx(y), y: h - 2, "text-anchor": y === 1875 ? "start" : y === Y1 ? "end" : "middle" }); t.textContent = y; if (y === 1875) t.setAttribute("x", 0); if (y === Y1) t.setAttribute("x", w); bars.append(t); }
+  const step = w < 560 ? 25 : 10; for (let y = 1875; y <= Y1; y++) if (y === 1875 || y === Y1 || (y % step === 0 && y > 1880 + (step === 25 ? 5 : 0) && y < Y1 - (step === 25 ? 10 : 5))) { const t = sv("text", { x: tx(y), y: h - 5, "text-anchor": y === 1875 ? "start" : y === Y1 ? "end" : "middle" }); t.textContent = y; if (y === 1875) t.setAttribute("x", 0); if (y === Y1) t.setAttribute("x", w); bars.append(t); }
   moveCursor();
 }
-function moveCursor() { const x = tx(year); $("#cursor")?.setAttribute("x", x - 1); const b = $("#bubble"); b.textContent = year; b.style.left = Math.max(22, Math.min(track.clientWidth - 22, x)) + "px"; range.setAttribute("aria-valuetext", `${year}: ${T.updown(km(at(year).up), km(at(year).down))}`); }
+function moveCursor() { const x = tx(year); $("#cursor")?.setAttribute("x", x - 1); const b = $("#bubble"); b.textContent = year; b.style.left = Math.max(22, Math.min(track.clientWidth - 22, x)) + "px"; const r = b.getBoundingClientRect(); for (const t of bars.querySelectorAll("text")) { const q = t.getBoundingClientRect(); t.style.opacity = q.right > r.left - 3 && q.left < r.right + 3 ? 0 : 1; } range.setAttribute("aria-valuetext", `${year}: ${T.updown(km(at(year).up), km(at(year).down))}`); }
 track.onpointermove = e => { if (e.buttons) return hideTip(); const r = track.getBoundingClientRect(), y = Math.round(Y0 + (e.clientX - r.left - THUMB / 2) / (r.width - THUMB) * (Y1 - Y0)); if (y < Y0 || y > Y1) return; const d = at(y), top = (eventsBy[y] || []).filter(v => v.segs.length || v.imp > 1).sort((a, b) => b.imp - a.imp)[0], m = map.getBoundingClientRect(); showTip(e.clientX - m.left, m.height - 8, [`${y}`, d.up || d.down ? T.updown(km(d.up), km(d.down)) : T.none, top?.title], true); };
 track.onpointerleave = () => hideTip();
 
@@ -343,13 +342,8 @@ function go(y, opt = {}) {
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }
-range.oninput = () => { stop(); go(+range.value, { drag: true }); };
-let timer = 0; const playBtn = $("#play");
-function stop() { clearTimeout(timer); timer = 0; playBtn.textContent = "▶"; playBtn.setAttribute("aria-label", T.play); }
-function tick() { if (year >= Y1) return stop(); go(year + 1); const busy = (eventsBy[year] || []).some(e => e.n), big = (eventsBy[year] || []).some(e => e.imp >= 3); timer = setTimeout(tick, big ? 3200 : busy ? 1900 : 380); }
-playBtn.onclick = () => { if (timer) return stop(); if (year >= Y1) go(Y0); playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", T.pause); timer = setTimeout(tick, 350); };
-$("#prevc").onclick = () => { stop(); go(changeYears.findLast(y => y < year) ?? Y0); }; $("#nextc").onclick = () => { stop(); go(changeYears.find(y => y > year) ?? Y1); };
-addEventListener("keydown", e => { if (e.target.closest?.("input,.tabs") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") { stop(); go(year + 1); } else if (e.key === "ArrowLeft") { stop(); go(year - 1); } else if (e.key === " " && !e.target.closest?.("button,a")) { e.preventDefault(); playBtn.click(); } });
+range.oninput = () => { go(+range.value, { drag: true }); };
+addEventListener("keydown", e => { if (e.target.closest?.("input,.tabs") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
 addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */

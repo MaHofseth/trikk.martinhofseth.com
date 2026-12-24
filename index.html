@@ -8,6 +8,8 @@
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://trikk.martinhofseth.com/">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="nb_NO">
 <meta property="og:title" content="Oslo on rails, 1875–2026">
 <meta property="og:description" content="Every year of Oslo's tram and metro network on one map, from the first horse tram in 1875 to today.">
 <meta property="og:url" content="https://trikk.martinhofseth.com/">
@@ -18,16 +20,20 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6ddd'/%3E%3Cpath d='M7 23 14 9l5 9 6-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/i18n.js"></script>
 </head>
 <body>
 <div id="app">
-  <aside id="panel" aria-label="Year details">
+  <aside id="panel" aria-label="Year details" data-label="details">
     <header>
-      <h1>Oslo on rails</h1>
-      <nav class="tabs" role="tablist" aria-label="Panel view">
-        <button role="tab" id="tab-year" aria-controls="view-year" aria-selected="true">This year</button>
-        <button role="tab" id="tab-all" aria-controls="view-all" aria-selected="false" tabindex="-1">All changes</button>
-        <button role="tab" id="tab-about" aria-controls="view-about" aria-selected="false" tabindex="-1">About</button>
+      <div class="top">
+        <h1 data-t="title">Oslo on rails</h1>
+        <nav class="lang" aria-label="Language" data-label="language"><a href="?lang=no" lang="nb" hreflang="nb">Norsk</a><a href="?lang=en" lang="en" hreflang="en" aria-current="true">English</a></nav>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Panel view" data-label="views">
+        <button role="tab" id="tab-year" aria-controls="view-year" aria-selected="true" data-t="tabYear">This year</button>
+        <button role="tab" id="tab-all" aria-controls="view-all" aria-selected="false" tabindex="-1" data-t="tabAll">All changes</button>
+        <button role="tab" id="tab-about" aria-controls="view-about" aria-selected="false" tabindex="-1" data-t="tabAbout">About</button>
       </nav>
     </header>
     <section id="view-year" role="tabpanel" aria-labelledby="tab-year">
@@ -45,36 +51,37 @@
     <section id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden></section>
   </aside>
 
-  <main id="map" aria-label="Map of Oslo's tram and metro tracks">
+  <main id="map" aria-label="Map of Oslo's tram and metro tracks" data-label="map">
     <canvas id="base" aria-hidden="true"></canvas>
     <svg id="net" aria-hidden="true"><g id="world"></g></svg>
     <svg id="over" aria-hidden="true"></svg>
     <div id="callouts"></div>
     <div id="mapctl">
-      <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
-      <button id="zout" title="Zoom out" aria-label="Zoom out">−</button>
-      <button id="fit" title="Fit the network" aria-label="Fit the network to the map" aria-pressed="true"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button id="zin" title="Zoom in" aria-label="Zoom in" data-title="zoomIn" data-label="zoomIn">+</button>
+      <button id="zout" title="Zoom out" aria-label="Zoom out" data-title="zoomOut" data-label="zoomOut">−</button>
+      <button id="fit" title="Fit the network" aria-label="Fit the network to the map" data-title="fit" data-label="fitLong" aria-pressed="true"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     </div>
     <div id="legend"></div>
     <div id="tip" role="status" hidden></div>
-    <div id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Present-day shoreline and streets.</div>
+    <div id="credit" data-html="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Present-day shoreline and streets.</div>
   </main>
 
-  <footer id="time" aria-label="Timeline">
+  <footer id="time" aria-label="Timeline" data-label="timeline">
     <div class="transport">
-      <button id="prevc" title="Previous year with a change" aria-label="Previous year with a change">⏮</button>
-      <button id="play" aria-label="Play through the years">▶</button>
-      <button id="nextc" title="Next year with a change" aria-label="Next year with a change">⏭</button>
+      <button id="prevc" title="Previous year with a change" aria-label="Previous year with a change" data-title="prev" data-label="prev">⏮</button>
+      <button id="play" aria-label="Play through the years" data-label="play">▶</button>
+      <button id="nextc" title="Next year with a change" aria-label="Next year with a change" data-title="next" data-label="next">⏭</button>
     </div>
     <div id="track">
       <svg id="bars" aria-hidden="true"></svg>
-      <input id="range" type="range" min="1875" max="2026" step="1" value="1875" aria-label="Year">
+      <input id="range" type="range" min="1875" max="2026" step="1" value="1875" aria-label="Year" data-label="year">
       <div id="bubble" aria-hidden="true"></div>
     </div>
   </footer>
 </div>
+<script>I18N.apply()</script>
 <script src="js/basemap.js"></script>
 <script src="js/network.js"></script>
-<script src="js/app.js"></script>
+<script>I18N.load()</script>
 </body>
 </html>

@@ -21,7 +21,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* panel */
 #panel{grid-row:1;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #panel header{padding:18px 22px 0;border-bottom:1px solid var(--line)}
-h1{font-size:17px;font-weight:700;margin:0 0 10px}
+h1{font-size:17px;font-weight:700;margin:0}
+.wait body{visibility:hidden}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.lang{display:flex;gap:12px;font-size:13px} .lang a{color:var(--ink2);text-underline-offset:3px} .lang a[aria-current]{color:var(--ink);font-weight:600;text-decoration:none}
 .tabs{display:flex;gap:18px}
 .tabs button{padding:6px 0 9px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--ink)}
@@ -81,6 +84,7 @@ a{color:var(--tram)}
 .seg{display:none}
 .seg.live{display:inline}
 .seg.tram{--w:3.4px} .seg.tram .main{stroke:var(--tram)}
+.seg.tram.depot{--w:1.8px}
 .seg.suburban{--w:4.8px} .seg.suburban .main{stroke:var(--suburban)}
 .seg.suburban .core{display:inline;stroke:var(--land);stroke-width:calc(5px*var(--k));stroke-linecap:butt!important;stroke-dasharray:calc(1.6px*var(--k)) calc(7px*var(--k))}
 .seg.metro{--w:6px} .seg.metro .main{stroke:var(--metro)}

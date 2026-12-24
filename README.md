@@ -1,7 +1,12 @@
-# Oslo on rails
+# Oslo on rails / Oslo på skinner
 
 A map of Oslo's tram and metro network for every year from 1875 to 2026: <https://trikk.martinhofseth.com>
 
-Static HTML, CSS and JavaScript, hosted on GitHub Pages. No build step here: open `index.html` or serve the folder (for example `python3 -m http.server 8080`). `js/network.js` and `js/basemap.js` are generated files.
+Static HTML, CSS and JavaScript, hosted on GitHub Pages. No build step here: open `index.html` or serve the folder (for example `python3 -m http.server 8080`).
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. The About tab lists the sources for the dates.
+- `js/network.js` and `js/basemap.js` are generated and hold no text.
+- `js/text.en.js` and `js/text.nb.js` are generated and hold the names, events and About page in each language.
+- `js/i18n.js` picks the language: the visitor's own choice, then the browser's languages, then English. `?lang=no` and `?lang=en` force one.
+- `sources.html` and `kilder.html` list every source, in English and Norwegian.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License.

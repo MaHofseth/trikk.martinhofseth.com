@@ -55,6 +55,19 @@ function clampView() {
   const hw = W / 2 / view.s, hh = H / 2 / view.s;
   view.x = Math.min(bx1 - hw, Math.max(bx0 + hw, view.x)); view.y = Math.min(by1 - hh, Math.max(by0 + hh, view.y));
 }
+/* The scanned maps themselves, used as background until 1969: [first year, file, x0, y0, x1, y1]. */
+const SCANS = [[0, "1881", -4000, -4300, 3600, 3100], [1896, "1913", -5800, -8400, 9400, 3700], [1932, "1932", -5800, -8400, 9400, 3700], [1949, "1949", -5800, -8400, 9400, 3700], [1970, null]];
+let useScan = true; const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
+/* Tones a sheet towards the land colour so the lines stand out, and inverts it in dark mode. */
+function sheet(name) {
+  const q = sheets[name] ||= { img: null, key: null, cv: null };
+  if (!q.img) { q.img = new Image(); q.img.onload = () => { q.ok = true; repaint(); }; q.img.src = `maps/${name}.webp${I18N.v}`; }
+  if (!q.ok) return null; if (q.key === C.land) return q.cv;
+  const c = q.cv = q.cv || document.createElement("canvas"), g = c.getContext("2d"), dark = parseInt(C.land.slice(1, 3), 16) < 128; c.width = q.img.width; c.height = q.img.height;
+  const op = (o, a, f) => { g.globalCompositeOperation = o; g.globalAlpha = a; if (f) { g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); } else g.drawImage(q.img, 0, 0); };
+  op("source-over", 1); if (dark) { op("saturation", 1, "#888"); op("difference", 1, "#fff"); } op("source-over", dark ? .62 : .42, C.land); op("destination-in", 1); q.key = C.land; return c;
+}
+const backgroundText = () => T.background(useScan && scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]);
 function drawBase() {
   const dpr = Math.min(2, devicePixelRatio || 1), s = view.s, px = 1 / s;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -66,6 +79,7 @@ function drawBase() {
   fillThen("built", C.built); if (s > .1) line("streets", C.land, Math.min(9, 11 * s));   // from 1970 streets are cut out of the built-up area; before that the blocks are traced from the old maps
   fill("wood", C.wood); fill("park", C.park); fillThen("blocks", C.block); fill("sea", C.water); fill("lakes", C.water); fillThen("sea", C.water); line("river", C.water, Math.max(1.4, 9 * s * 1.6));
   line("roadMinor", C.road, Math.max(.7, Math.min(4, 10 * s))); line("roadMajor", C.road, Math.max(1, Math.min(4, 12 * s))); line("rail", C.rail, .8);
+  const fade = Math.min(1, (s - .07) / .06), m = useScan && fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
   drawPlaces(dpr);
 }
 function drawPlaces(dpr) {
@@ -73,7 +87,7 @@ function drawPlaces(dpr) {
   const used = labelBoxes.map(b => [b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] / 2]).concat([[W - 180, H - 12, 185]]), names = new Set(marks.ends.map(q => q.n)), pts = netPts();
   for (const p of N.places) {
     if (names.has(p.n) || year < p.from || year > p.to) continue;
-    if (view.s < p.s) continue;
+    if (view.s < p.s || (useScan && view.s > .12 && year < 1970)) continue;
     let [x, y] = toScreen(p.x, p.y); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue;
     ctx.font = `${p.w ? "italic " : ""}500 ${p.r === 1 ? 14 : 12.5}px ${css("--txt")}`;
     const w = ctx.measureText(p.n).width / 2 + 7;
@@ -289,6 +303,7 @@ function drawLegend() {
   const l = $("#legend"), st = segs.map(s => stateAt(s, year)), row = (m, t, show, small) => show && el("div", {}, swatch(m), el("span", { textContent: t }, small ? el("small", { textContent: small }) : null)), co = companies(year); const keep = l.querySelector("input")?.checked ?? true;
   l.replaceChildren(...[...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], T.company[c][1])), row("tram", T.legend.tram, st.some(t => t.live && t.mode === "tram" && !t.horse && !t.co && !t.susp)), row("suburban", T.legend.suburban, st.some(t => t.live && t.mode === "suburban" && !t.susp)), row("metro", T.legend.metro, st.some(t => t.live && t.mode === "metro" && !t.susp)), row("depot", T.legend.depot, segs.some((s, i) => s.depot && st[i].live)), row("new", T.legend.new(year), st.some(t => t.isNew && t.live || t.conv || t.elec || t.back)), row("stopped", T.legend.stopped(year), st.some(t => t.stopped)), row("gone", T.legend.gone(year), st.some(t => t.gone)), row("susp", T.legend.susp, st.some(t => t.susp))].filter(Boolean));
   const c = el("input", { type: "checkbox", checked: keep }); c.onchange = () => map.classList.toggle("hideghost", !c.checked); l.append(el("label", { hidden: !st.some(t => t.past) }, c, el("span", { textContent: T.legend.ghost })));
+  const o = el("input", { type: "checkbox", checked: useScan }); o.onchange = () => { useScan = o.checked; $("#bg").textContent = backgroundText(); paint(); }; if (scanOf(year)[1]) l.append(el("label", {}, o, el("span", { textContent: T.legend.scan })));
 }
 
 /* ---------- timeline ---------- */
@@ -324,7 +339,7 @@ function hoverLine(e) {
 /* ---------- year changes ---------- */
 function go(y, opt = {}) {
   y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; I18N.keepYear(y); sticky = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
-  drawNetwork(); drawPanel(); drawLegend(); moveCursor(); $("#bg").textContent = T.background(past.maps.findLast(m => m[0] <= year)[1]); $("#view-year").scrollTop = 0; placed = []; callouts.replaceChildren();
+  drawNetwork(); drawPanel(); drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); $("#view-year").scrollTop = 0; placed = []; callouts.replaceChildren();
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }

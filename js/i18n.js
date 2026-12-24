@@ -23,7 +23,7 @@ en: {
   tramLines: "Tram and light rail lines", metroLines: "Metro lines", older: "This is the closest earlier list found, so later changes are missing.", noWest: "It leaves out the western suburban lines.", via: "via ",
   allIntro: "Every year with a recorded change. Lengths are route kilometres measured on this map.",
   updown: (u, d) => `${u} km opened or reopened, ${d} km closed or paused`, inService: (t, s, m) => `In service: tram ${t}, light rail ${s}, metro ${m} km.`, none: "No track opened or closed",
-  today: "today", legend: { horse: "Horse tram", tram: "Electric tram", suburban: "Light rail (forstadsbane)", metro: "Metro (T-bane)", depot: "Depot track, no passengers", new: y => `Opened, reopened or upgraded in ${y}`, stopped: y => `Paused in ${y}`, gone: y => `Closed in ${y}`, susp: "Out of service at year end", ghost: "Show removed tracks" },
+  today: "today", legend: { horse: "Horse tram", tram: "Electric tram", suburban: "Light rail (forstadsbane)", metro: "Metro (T-bane)", depot: "Depot track, no passengers", new: y => `Opened, reopened or upgraded in ${y}`, stopped: y => `Paused in ${y}`, gone: y => `Closed in ${y}`, susp: "Out of service at year end", ghost: "Show removed tracks", scan: "Show the old map" },
   opened: d => `Opened ${d}`, closed: d => `, closed ${d}`, runBy: o => `Run by ${o}`, paused: (a, b, why) => `Paused ${a} – ${b}: ${why}`, ongoing: "ongoing", unsure: "Date or route uncertain",
 },
 nb: {
@@ -46,7 +46,7 @@ nb: {
   tramLines: "Trikk og forstadsbane, linjer", metroLines: "T-bane, linjer", older: "Dette er den nærmeste eldre oversikten vi har funnet, så senere endringer mangler.", noWest: "Forstadsbanene i vest er ikke med.", via: "via ",
   allIntro: "Alle år med registrerte endringer. Lengdene er målt i kilometer langs linjene på kartet.",
   updown: (u, d) => `${u} km åpnet eller gjenåpnet, ${d} km nedlagt eller innstilt`, inService: (t, s, m) => `I drift: trikk ${t}, forstadsbane ${s}, T-bane ${m} km.`, none: "Ingen spor åpnet eller ble nedlagt",
-  today: "i dag", legend: { horse: "Hestetrikk", tram: "Elektrisk trikk", suburban: "Forstadsbane", metro: "T-bane", depot: "Spor til vognhall, uten passasjerer", new: y => `Åpnet, gjenåpnet eller oppgradert i ${y}`, stopped: y => `Innstilt i ${y}`, gone: y => `Nedlagt i ${y}`, susp: "Ute av drift ved årsskiftet", ghost: "Vis nedlagte spor" },
+  today: "i dag", legend: { horse: "Hestetrikk", tram: "Elektrisk trikk", suburban: "Forstadsbane", metro: "T-bane", depot: "Spor til vognhall, uten passasjerer", new: y => `Åpnet, gjenåpnet eller oppgradert i ${y}`, stopped: y => `Innstilt i ${y}`, gone: y => `Nedlagt i ${y}`, susp: "Ute av drift ved årsskiftet", ghost: "Vis nedlagte spor", scan: "Vis det gamle kartet" },
   opened: d => `Åpnet ${d}`, closed: d => `, nedlagt ${d}`, runBy: o => `Drevet av ${o}`, paused: (a, b, why) => `Innstilt ${a} – ${b}: ${why}`, ongoing: "pågår", unsure: "Usikker dato eller trasé",
 } };
 const known = v => /^(nb|nn|no)\b/i.test(v || "") ? "nb" : /^en\b/i.test(v || "") ? "en" : null;
@@ -54,7 +54,7 @@ const asked = known(new URLSearchParams(location.search).get("lang")); let kept 
 try { if (asked) localStorage.setItem("lang", asked); kept = known(localStorage.getItem("lang")); } catch { /* storage switched off: the choice lasts for this page */ }
 const lang = asked || kept || (navigator.languages?.length ? [...navigator.languages] : [navigator.language]).map(known).find(Boolean) || "en", t = STR[lang], root = document.documentElement;
 root.lang = lang; if (lang !== "en") root.classList.add("wait");   // the page is written in English; hide it until apply() has run
-const text = `js/text.${lang}.js`; document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "script", href: text }));
+const v = (document.currentScript.src.match(/\?v=\w+/) || [""])[0], text = `js/text.${lang}.js${v}`;   // same version mark as the page's other files document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "script", href: text }));
 function apply() {
   document.title = t.pageTitle;
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = t[e.dataset.t];
@@ -65,7 +65,7 @@ function apply() {
   if (asked) try { history.replaceState(null, "", location.pathname + location.hash); } catch { /* local file */ }   // a shared link should follow the reader's own language
   root.classList.remove("wait");
 }
-function load() { for (const src of [text, "js/app.js"]) document.body.append(Object.assign(document.createElement("script"), { src, async: false })); }
+function load() { for (const src of [text, "js/app.js" + v]) document.body.append(Object.assign(document.createElement("script"), { src, async: false })); }
 const keepYear = y => { for (const a of document.querySelectorAll(".lang a")) a.hash = y; };
-return { lang, t, apply, load, keepYear };
+return { v, lang, t, apply, load, keepYear };
 })();

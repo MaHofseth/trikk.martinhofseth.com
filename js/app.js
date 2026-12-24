@@ -58,10 +58,10 @@ function clampView() {
 /* The scanned maps themselves, used as background until 1969: [first year, file, x0, y0, x1, y1]. */
 const SCANS = [[0, "1881", -4000, -4300, 3600, 3100], [1896, "1913", -5800, -8400, 9400, 3700], [1932, "1932", -5800, -8400, 9400, 3700], [1949, "1949", -5800, -8400, 9400, 3700], [1970, null]];
 const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
-/* Every sheet is recoloured beforehand in the light and the dark palette (tools/background/recolor.py). */
+/* Every sheet is recoloured beforehand in the colours of the website (tools/background/recolor.py). */
 function sheet(name) {
-  const f = name + (parseInt(C.land.slice(1, 3), 16) < 128 ? "-dark" : ""), q = sheets[f] ||= new Image();
-  if (!q.src) { q.onload = () => { q.ok = true; repaint(); }; q.src = `maps/${f}.webp${I18N.v}`; }
+  const q = sheets[name] ||= new Image();
+  if (!q.src) { q.onload = () => { q.ok = true; repaint(); }; q.src = `maps/${name}.webp${I18N.v}`; }
   return q.ok ? q : null;
 }
 const backgroundText = () => T.background(scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]);
@@ -385,7 +385,6 @@ $("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => 
 /* ---------- start ---------- */
 new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { Object.assign(view, fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })))); } paint(); layoutCallouts(); }).observe(map);
 new ResizeObserver(drawBars).observe(track);
-matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => { readColors(); repaint(); });
 try { fold(localStorage.getItem("folded") === "1"); } catch { fold(false); }
 readColors(); buildAll(); buildAbout(); W = map.clientWidth; H = map.clientHeight;
 const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); if (narrow.matches) $("#key").append($("#barkey")); else $("#time").prepend($("#barkey")); $("#more").open = !narrow.matches; };   // on phones the legend and the figures are folded away

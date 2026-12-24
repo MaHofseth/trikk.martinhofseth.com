@@ -123,8 +123,8 @@ function followNetwork(force) {
 function setFollow(v) { follow = v; map.classList.toggle("free", !v); $("#fit").setAttribute("aria-pressed", v); }
 
 /* ---------- network layer ---------- */
-/* Separate layers, so a casing never cuts into a neighbouring line at a junction. Trams go on top: they run in the street above the tunnels. */
-const under = sv("g"), lines = sv("g"), cores = sv("g"), street = sv("g"); world.append(under, lines, cores, street);
+/* Separate layers, so a casing never cuts into a neighbouring line at a junction. The metro covers the light rail where they share track, and trams go on top: they run in the street above the tunnels. */
+const under = sv("g"), lines = sv("g"), cores = sv("g"), metro = sv("g"), metroCores = sv("g"), street = sv("g"); world.append(under, lines, cores, metro, metroCores, street);
 for (const s of [...segs].sort((a, b) => b.len - a.len)) {
   const d = "M" + s.p.map(p => p.join(" ")).join("L");
   s.g = sv("g", { class: "seg", "data-id": s.id });
@@ -150,7 +150,7 @@ function drawNetwork() {
     else if (t.gone) cls.push("gone"); else if (t.past) cls.push("ghost");
     if (focusIds?.has(s.id)) cls.push("focus");
     for (const g of [s.u, s.g, s.c]) g.setAttribute("class", cls.join(" "));
-    const layer = t.live && t.mode === "tram" ? street : lines; if (s.g.parentNode !== layer) layer.append(s.g);
+    const red = t.live && t.mode === "metro", layer = red ? metro : t.live && t.mode === "tram" ? street : lines, core = red ? metroCores : cores; if (s.g.parentNode !== layer) layer.append(s.g); if (s.c.parentNode !== core) core.append(s.c);
   }
   const live = segs.filter(s => st.get(s).live), added = segs.filter(s => st.get(s).isNew), gone = segs.filter(s => st.get(s).gone);
   marks = { arrows: [], pins: [], swaps: [], ends: termini(live.filter(s => !st.get(s).susp && !s.depot)).concat(live.filter(s => s.depot === 1).map(s => ({ p: s.p.at(-1), n: s.ends[1], s }))) };
@@ -388,7 +388,7 @@ new ResizeObserver(drawBars).observe(track);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => { readColors(); repaint(); });
 try { fold(localStorage.getItem("folded") === "1"); } catch { fold(false); }
 readColors(); buildAll(); buildAbout(); W = map.clientWidth; H = map.clientHeight;
-const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); $("#more").open = !narrow.matches; };   // on phones the legend and the figures are folded away
+const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); if (narrow.matches) $("#key").append($("#barkey")); else $("#time").prepend($("#barkey")); $("#more").open = !narrow.matches; };   // on phones the legend and the figures are folded away
 narrow.addEventListener("change", () => { arrange(); drawPanel(); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 window.OSLO = { go, stateAt, segs, perYear, view };

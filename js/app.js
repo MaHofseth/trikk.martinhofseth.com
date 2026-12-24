@@ -120,7 +120,7 @@ function followNetwork(force) {
   if (!force && inside && t.s / view.s < 1.3) return false;           // leave the camera alone for small changes
   flyTo(t); return true;
 }
-function setFollow(v) { follow = v; $("#fit").setAttribute("aria-pressed", v); }
+function setFollow(v) { follow = v; map.classList.toggle("free", !v); $("#fit").setAttribute("aria-pressed", v); }
 
 /* ---------- network layer ---------- */
 /* Separate layers, so a casing never cuts into a neighbouring line at a junction. Trams go on top: they run in the street above the tunnels. */
@@ -195,7 +195,7 @@ function drawOver() {
     const cx = (x1 + x2) / 2 - (y2 - y1) * .3, cy = (y1 + y2) / 2 + (x2 - x1) * .3; add("path", { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, style: "fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round" });
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
-  const spots = pinSpots(), used = [[W - 52, 0, 52, 118], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : []), ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
+  const spots = pinSpots(), used = [narrow.matches ? [0, H - 22, 215, 22] : [W - 52, 0, 52, 118], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : []), ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
   const pts = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
@@ -216,7 +216,7 @@ function drawOver() {
 const kindVar = e => e.kind === "o" ? "--open" : e.kind === "c" ? "--close" : "--ink2";
 let placed = [], labelBoxes = [];
 function layoutCallouts() {
-  callouts.replaceChildren(); placed = []; drawOver(); const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
+  callouts.replaceChildren(); placed = []; drawOver(); if (narrow.matches) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
   const spots = pinSpots(), pins = spots.map(({ p, x, y }) => ({ ...p, pin: p, q: [x, y] })).filter(p => p.q[0] > 0 && p.q[1] > 0 && p.q[0] < W && p.q[1] < H).sort((a, b) => b.e.imp - a.e.imp || a.e.n - b.e.n).slice(0, max);
   const pts = netPts();
   const no = [[W - 60, 0, 60, 130], narrow.matches ? [0, H - 22, W, 40] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400]], boxes = [], card = $("#panel"); if (folded()) no.push([0, 0, card.offsetWidth + 24, card.offsetHeight + 24]);
@@ -262,17 +262,21 @@ function drawPanel() {
   for (const m of ["tram", "suburban", "metro"]) {
     if (!r[m]) continue;
     const horse = m === "tram" && co.horse && !split;
-    tot.append(el("div", { className: "tot" }, m === "tram" && split ? el("span") : swatch(horse ? "horse" : m), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
+    tot.append(el("div", { className: m === "tram" && split ? "tot head" : "tot" }, m === "tram" && split ? el("span") : swatch(horse ? "horse" : m), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
     if (m === "tram" && split) for (const c of ["horse", "ks", "eb", "kes", "kks"]) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
   }
   tot.append(el("div", { className: "tot sum" }, el("span"), el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
   drawFacts();
   const list = pinned(year), ol = $("#changes"), q = $("#quiet"); ol.replaceChildren(); q.replaceChildren(); q.hidden = list.length > 0; $("#changes-title").textContent = list.length ? T.changed(year) : T.unchanged(year);
   for (const e of list) {
-    const body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: `${VERB[e.type] || T.event} · ${fmtDate(e.date)}` }), el("p", { textContent: e.text }));
-    const pin = el("span", { className: "pin " + (e.n ? e.kind || "" : "n"), textContent: e.n || "·" }), row = el(e.n ? "button" : "div", { className: "ev" }, pin, body);
+    const phone = narrow.matches, text = el("p", { textContent: e.text }), body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: `${VERB[e.type] || T.event} · ${fmtDate(e.date)}` }), phone ? null : text);
+    const pin = el("span", { className: "pin " + (e.n ? e.kind || "" : "n"), textContent: e.n || "·" }), row = el(e.n || phone ? "button" : "div", { className: "ev" }, pin, body), src = e.src.length ? el("div", { className: "src" }, T.cites, ...e.src.flatMap(([n, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }), " "])) : null;
+    if (phone) {   // title and date only; a tap opens the text
+      const more = el("div", { className: "more", hidden: list.length > 1 }, text, e.n ? el("button", { className: "jump", textContent: T.show, onclick: () => focusEvent(e, row) }) : null, src), mark = () => row.setAttribute("aria-expanded", !more.hidden);
+      row.onclick = () => { more.hidden = !more.hidden; mark(); }; mark(); ol.append(el("li", {}, row, more)); continue;
+    }
     if (e.n) { row.title = T.show; row.onclick = () => focusEvent(e, row); row.onpointerenter = () => setFocus(e.segs); row.onpointerleave = () => setFocus(sticky?.segs); }
-    ol.append(el("li", {}, row, e.src.length ? el("div", { className: "src" }, T.cites, ...e.src.map(([n, u]) => el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }))) : null));
+    ol.append(el("li", {}, row, src));
   }
   if (!list.length) { const p = changeYears.findLast(y => y < year), n = changeYears.find(y => y > year); q.append(el("p", { textContent: T.quiet })); if (p) q.append(el("button", { textContent: `← ${p}`, onclick: () => go(p) })); if (n) q.append(el("button", { textContent: `${n} →`, onclick: () => go(n) })); }
 }
@@ -287,6 +291,7 @@ function drawFacts() {
     f.append(el("h2", { textContent: `${title}, ${s.y}` })); if (notes.length) f.append(el("p", { className: "d", textContent: notes.join(" ") }));
     f.append(el("ul", { className: "lines" }, ...s.l.filter(x => pick(x[1])).map(([n, m, a, b, v]) => el("li", {}, el("span", { className: "num " + (m === "tram" && lineCompany(s.y, n) || m), textContent: n || "·" }), el("span", {}, `${word(a)} – ${word(b)}`, v ? el("small", { textContent: v.startsWith("(") ? word(v) : T.via + word(v) }) : null)))));
   }
+  $("#more").hidden = !f.childElementCount;
 }
 let sticky = null;
 function setFocus(ids) { focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); }
@@ -326,12 +331,14 @@ function drawBars() {
   moveCursor();
 }
 function moveCursor() { const x = tx(year); $("#cursor")?.setAttribute("x", x - 1); const b = $("#bubble"); b.textContent = year; b.style.left = Math.max(22, Math.min(track.clientWidth - 22, x)) + "px"; const r = b.getBoundingClientRect(); for (const t of bars.querySelectorAll("text")) { const q = t.getBoundingClientRect(); t.style.opacity = q.right > r.left - 3 && q.left < r.right + 3 ? 0 : 1; } range.setAttribute("aria-valuetext", `${year}: ${T.updown(km(at(year).up), km(at(year).down))}`); }
-track.onpointermove = e => { if (e.buttons) return hideTip(); const r = track.getBoundingClientRect(), y = Math.round(Y0 + (e.clientX - r.left - THUMB / 2) / (r.width - THUMB) * (Y1 - Y0)); if (y < Y0 || y > Y1) return; const d = at(y), top = (eventsBy[y] || []).filter(v => v.segs.length || v.imp > 1).sort((a, b) => b.imp - a.imp)[0], m = map.getBoundingClientRect(); showTip(e.clientX - m.left, m.height - 8, [`${y}`, d.up || d.down ? T.updown(km(d.up), km(d.down)) : T.none, top?.title], true); };
-track.onpointerleave = () => hideTip();
+const peek = $("#peek"), hidePeek = () => peek.hidden = true;
+track.onpointermove = e => { const r = track.getBoundingClientRect(), x = e.clientX - r.left, y = Math.round(Y0 + (x - THUMB / 2) / (r.width - THUMB) * (Y1 - Y0)); if (e.buttons || y === year || y < Y0 || y > Y1) return hidePeek();   // the chosen year already has its own marker
+  peek.textContent = y; peek.style.left = Math.max(12, Math.min(r.width - 12, x)) + "px"; peek.hidden = false; };
+track.onpointerdown = track.onpointerleave = hidePeek;
 
 /* ---------- tooltip on lines ---------- */
 const tip = $("#tip"); const hideTip = () => tip.hidden = true;
-function showTip(x, y, lines, above) { tip.replaceChildren(...lines.filter(Boolean).map((t, i) => el(i ? "span" : "b", { textContent: t, style: i ? "display:block" : "" }))); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(6, Math.min(W - w - 6, above ? x - w / 2 : x + 14))}px,${Math.max(6, above ? y - h : y + 16 + h > H ? y - h - 12 : y + 16)}px)`; }
+function showTip(x, y, lines) { tip.replaceChildren(...lines.filter(Boolean).map((t, i) => el(i ? "span" : "b", { textContent: t, style: i ? "display:block" : "" }))); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(6, Math.min(W - w - 6, x + 14))}px,${Math.max(6, y + 16 + h > H ? y - h - 12 : y + 16)}px)`; }
 function pick(px, py) {
   const [x, y] = toWorld(px, py), r = 11 / view.s; let best = null, bd = r * r;
   for (const s of segs) { const t = stateAt(s, year); if (!t.live && !t.gone && !t.past) continue; const rank = t.live || t.gone ? 1 : 1.8;
@@ -356,18 +363,24 @@ addEventListener("keydown", e => { if (e.target.closest?.("input,.tabs,dialog") 
 addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
-const ptr = new Map(); let pinch = 0, settle = 0; const settled = () => { clearTimeout(settle); settle = setTimeout(layoutCallouts, 180); };
+const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; const settled = () => { clearTimeout(settle); settle = setTimeout(layoutCallouts, 180); };
 function zoomAt(px, py, f) { cancelAnimationFrame(anim); const [x, y] = toWorld(px, py); view.s = Math.min(1.1, Math.max(minS(), view.s * f)); view.x = x - (px - W / 2) / view.s; view.y = y - (py - H / 2) / view.s; setFollow(false); hideTip(); repaint(); settled(); }
 map.addEventListener("wheel", e => { e.preventDefault(); const m = map.getBoundingClientRect(); zoomAt(e.clientX - m.left, e.clientY - m.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
-map.addEventListener("pointerdown", e => { if (e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); pinch = 0; });
+map.addEventListener("pointerdown", e => { if (e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); pinch = 0; if (ptr.size === 1) { moved = false; start = [e.clientX, e.clientY]; } });
 map.addEventListener("pointermove", e => {
   const o = ptr.get(e.pointerId); if (!o) { if (e.pointerType === "mouse" && !e.target.closest("button,a,#legend")) hoverLine(e); else hideTip(); return; }
+  if (!moved && ptr.size === 1 && e.pointerType !== "mouse" && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 7) return;   // a finger is never quite still
+  moved = true;
   if (ptr.size === 1) { const dx = e.clientX - o[0], dy = e.clientY - o[1]; if (dx || dy) { cancelAnimationFrame(anim); view.x -= dx / view.s; view.y -= dy / view.s; if (Math.abs(dx) + Math.abs(dy) > 1) setFollow(false); hideTip(); repaint(); settled(); } ptr.set(e.pointerId, [e.clientX, e.clientY]); }
   else { ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = map.getBoundingClientRect(); if (pinch) zoomAt((a[0] + b[0]) / 2 - m.left, (a[1] + b[1]) / 2 - m.top, d / pinch); pinch = d; }
 });
-const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !settle; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag"); if (tap) hoverLine(e); };
+const wholeNetwork = () => { hideTip(); setFollow(true); followNetwork(true); };
+const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag");
+  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else hoverLine(e); }
+  else if (moved && !ptr.size && !follow && narrow.matches && view.s <= fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))).s * 1.05) wholeNetwork();   // phones have no buttons: zooming all the way out shows the whole network again
+};
 map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", () => hideTip());
-$("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = () => { setFollow(true); followNetwork(true); };
+$("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = wholeNetwork;
 
 /* ---------- start ---------- */
 new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { Object.assign(view, fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })))); } paint(); layoutCallouts(); }).observe(map);
@@ -375,7 +388,8 @@ new ResizeObserver(drawBars).observe(track);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => { readColors(); repaint(); });
 try { fold(localStorage.getItem("folded") === "1"); } catch { fold(false); }
 readColors(); buildAll(); buildAbout(); W = map.clientWidth; H = map.clientHeight;
-const placeLegend = () => (narrow.matches ? $("#app") : map).append($("#legend")); narrow.addEventListener("change", placeLegend); placeLegend();   // under the map on phones
+const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); $("#more").open = !narrow.matches; };   // on phones the legend and the figures are folded away
+narrow.addEventListener("change", () => { arrange(); drawPanel(); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 window.OSLO = { go, stateAt, segs, perYear, view };
 })();

@@ -19,8 +19,8 @@
 <meta property="og:image:alt" content="Kart over Oslo i 1966, da de første T-banelinjene åpnet og trikkelinjer ble lagt ned">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6ddd'/%3E%3Cpath d='M7 23 14 9l5 9 6-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=507a5ef2">
-<script src="js/i18n.js?v=507a5ef2"></script>
+<link rel="stylesheet" href="css/style.css?v=b0f873e6">
+<script src="js/i18n.js?v=b0f873e6"></script>
 </head>
 <body>
 <div id="app">
@@ -46,7 +46,8 @@
       <h2 id="changes-title">What changed</h2>
       <ol id="changes"></ol>
       <div id="quiet" hidden></div>
-      <div id="facts"></div>
+      <details id="more" open><summary data-t="more">Reiser og linjer</summary><div id="facts"></div></details>
+      <details id="key"><summary data-t="key">Tegnforklaring</summary></details>
     </section>
     <section id="view-all" role="tabpanel" aria-labelledby="tab-all" hidden></section>
     <section id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden></section>
@@ -72,13 +73,14 @@
       <svg id="bars" aria-hidden="true"></svg>
       <input id="range" type="range" min="1875" max="2026" step="1" value="1875" aria-label="År" data-label="year">
       <div id="bubble" aria-hidden="true"></div>
+      <div id="peek" aria-hidden="true" hidden></div>
     </div>
   </footer>
 </div>
 <script>I18N.apply()</script>
-<script src="js/basemap.js?v=507a5ef2"></script>
-<script src="js/history.js?v=507a5ef2"></script>
-<script src="js/network.js?v=507a5ef2"></script>
+<script src="js/basemap.js?v=b0f873e6"></script>
+<script src="js/history.js?v=b0f873e6"></script>
+<script src="js/network.js?v=b0f873e6"></script>
 <script>I18N.load()</script>
 </body>
 </html>

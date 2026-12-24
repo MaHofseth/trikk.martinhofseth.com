@@ -57,14 +57,14 @@ function clampView() {
 }
 /* The scanned maps themselves, used as background until 1969: [first year, file, x0, y0, x1, y1]. */
 const SCANS = [[0, "1881", -4000, -4300, 3600, 3100], [1896, "1913", -5800, -8400, 9400, 3700], [1932, "1932", -5800, -8400, 9400, 3700], [1949, "1949", -5800, -8400, 9400, 3700], [1970, null]];
-let useScan = true; const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
+const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
 /* Every sheet is recoloured beforehand in the light and the dark palette (tools/background/recolor.py). */
 function sheet(name) {
   const f = name + (parseInt(C.land.slice(1, 3), 16) < 128 ? "-dark" : ""), q = sheets[f] ||= new Image();
   if (!q.src) { q.onload = () => { q.ok = true; repaint(); }; q.src = `maps/${f}.webp${I18N.v}`; }
   return q.ok ? q : null;
 }
-const backgroundText = () => T.background(useScan && scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]);
+const backgroundText = () => T.background(scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]);
 function drawBase() {
   const dpr = Math.min(2, devicePixelRatio || 1), s = view.s, px = 1 / s;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
@@ -76,7 +76,7 @@ function drawBase() {
   fillThen("built", C.built); if (s > .1) line("streets", C.land, Math.min(9, 11 * s));   // from 1970 streets are cut out of the built-up area; before that the blocks are traced from the old maps
   fill("wood", C.wood); fill("park", C.park); fillThen("blocks", C.block); fill("sea", C.water); fill("lakes", C.water); fillThen("sea", C.water); line("river", C.water, Math.max(1.4, 9 * s * 1.6));
   line("roadMinor", C.road, Math.max(.7, Math.min(4, 10 * s))); line("roadMajor", C.road, Math.max(1, Math.min(4, 12 * s))); line("rail", C.rail, .8);
-  const fade = Math.min(1, (s - .07) / .06), m = useScan && fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
+  const fade = Math.min(1, (s - .07) / .06), m = fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
   drawPlaces(dpr);
 }
 function drawPlaces(dpr) {
@@ -84,7 +84,7 @@ function drawPlaces(dpr) {
   const used = labelBoxes.map(b => [b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] / 2]).concat([[W - 180, H - 12, 185]]), names = new Set(marks.ends.map(q => q.n)), pts = netPts();
   for (const p of N.places) {
     if (names.has(p.n) || year < p.from || year > p.to) continue;
-    if (view.s < p.s || (useScan && view.s > .12 && year < 1970)) continue;
+    if (view.s < p.s || (view.s > .12 && year < 1970)) continue;
     let [x, y] = toScreen(p.x, p.y); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue;
     ctx.font = `${p.w ? "italic " : ""}500 ${p.r === 1 ? 14 : 12.5}px ${css("--txt")}`;
     const w = ctx.measureText(p.n).width / 2 + 7;
@@ -153,7 +153,7 @@ function drawNetwork() {
     const layer = t.live && t.mode === "tram" ? street : lines; if (s.g.parentNode !== layer) layer.append(s.g);
   }
   const live = segs.filter(s => st.get(s).live), added = segs.filter(s => st.get(s).isNew), gone = segs.filter(s => st.get(s).gone);
-  marks = { arrows: [], pins: [], swaps: [], ends: termini(live.filter(s => !st.get(s).susp && !s.depot)).concat(live.filter(s => s.depot).map(s => ({ p: s.p.at(-1), n: s.ends[1], s }))) };
+  marks = { arrows: [], pins: [], swaps: [], ends: termini(live.filter(s => !st.get(s).susp && !s.depot)).concat(live.filter(s => s.depot === 1).map(s => ({ p: s.p.at(-1), n: s.ends[1], s }))) };
   for (const [s, dir] of orient(added.filter(s => !gone.includes(s)), before.filter(s => !st.get(s).gone))) if (dir) marks.arrows.push({ s, dir, k: "o" });
   for (const [s, dir] of orient(gone, live)) if (dir) marks.arrows.push({ s, dir: -dir, k: "c" });
   const list = pinned(year);
@@ -195,7 +195,7 @@ function drawOver() {
     const cx = (x1 + x2) / 2 - (y2 - y1) * .3, cy = (y1 + y2) / 2 + (x2 - x1) * .3; add("path", { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, style: "fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round" });
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
-  const spots = pinSpots(), used = [[W - 52, 0, 52, 118], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
+  const spots = pinSpots(), used = [[W - 52, 0, 52, 118], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : []), ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
   const pts = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
@@ -219,7 +219,7 @@ function layoutCallouts() {
   callouts.replaceChildren(); placed = []; drawOver(); const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
   const spots = pinSpots(), pins = spots.map(({ p, x, y }) => ({ ...p, pin: p, q: [x, y] })).filter(p => p.q[0] > 0 && p.q[1] > 0 && p.q[0] < W && p.q[1] < H).sort((a, b) => b.e.imp - a.e.imp || a.e.n - b.e.n).slice(0, max);
   const pts = netPts();
-  const no = [[W - 60, 0, 60, 130], narrow.matches ? [0, H - 22, W, 40] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400]], boxes = [];
+  const no = [[W - 60, 0, 60, 130], narrow.matches ? [0, H - 22, W, 40] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400]], boxes = [], card = $("#panel"); if (folded()) no.push([0, 0, card.offsetWidth + 24, card.offsetHeight + 24]);
   const hit = (a, b, m = 0) => a[0] < b[0] + b[2] + m && a[0] + a[2] + m > b[0] && a[1] < b[1] + b[3] + m && a[1] + a[3] + m > b[1];
   for (const p of pins) {
     const box = el("div", { className: "call " + (p.e.kind || "") }, el("b", { textContent: `${VERB[p.e.type] || T.event} ${fmtDate(p.e.date).replace(/ \d{4}$/, "").replace(/^\d{4}$/, "")}`.trim() }), p.e.title); callouts.append(box);
@@ -239,15 +239,22 @@ function layoutCallouts() {
 }
 
 /* ---------- panel ---------- */
-const COLOR = { horse: "--horse", ks: "--ks", kes: "--tram", kks: "--kks" };
+const COLOR = { horse: "--horse", ks: "--ks", kes: "--tram", kks: "--kks", eb: "--ks" };   // Ekebergbanen ran its trams on into the green network
 const swatch = m => { const s = sv("svg", { width: 34, height: 12, viewBox: "0 0 34 12" }), l = (c, w, d) => s.append(sv("path", { d: "M2 6H32", style: `stroke:var(${c});stroke-width:${w};${d ? `stroke-dasharray:${d}` : "stroke-linecap:round"}` }));
-  if (m === "tram") l("--tram", 3.4); if (m === "depot") l("--tram", 1.8); if (m === "suburban") { l("--suburban", 4); l("--panel", 4.4, "1.6 7"); } if (m === "metro") { l("--metro", 6); l("--panel", 1.5); }
+  if (m === "tram") l("--tram", 3.4); if (m === "depot") l("--ink2", 1.8); if (m === "suburban") { l("--suburban", 4); l("--panel", 4.4, "1.6 7"); } if (m === "metro") { l("--metro", 6); l("--panel", 1.5); }
   if (m === "horse") l("--horse", 3.4, "7 4"); else if (COLOR[m]) l(COLOR[m], 3.4); if (m === "gone") l("--close", 3.4, "7 5"); if (m === "ghost") s.append(sv("path", { d: "M2 6H32", style: "stroke:var(--ghost);stroke-width:2;stroke-dasharray:.1 4.4;stroke-linecap:round" })); if (m === "susp") s.append(sv("path", { d: "M3 6H32", style: "stroke:var(--ink2);stroke-width:3;stroke-dasharray:.1 6;stroke-linecap:round" }));
   if (m === "stopped") s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--close);stroke-width:11;opacity:.28;stroke-linecap:round" }));
   if (m === "new") { s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--open);stroke-width:11;opacity:.32;stroke-linecap:round" }), sv("path", { d: arrowPath(20, 6, 0, 6.5), style: "fill:var(--open)" })); } return s; };
 /* Metres of street track per company, for the years before the merger in 1924. Horse trams, all run by one company, are counted apart. */
 function companies(y) { const c = {}; for (const s of segs) { const t = stateAt(s, y); if (t.live && !t.susp && !s.depot && t.mode === "tram" && t.co) { const k = t.horse ? "horse" : t.co; c[k] = (c[k] || 0) + s.len; } } return c; }
 const lineCompany = (y, n) => y >= 1924 ? "" : y < 1894 ? "horse" : !n || (n >= 4 && n <= 11) ? "ks" : n <= 3 ? "kes" : "joint";   // 1910: Blue took 1–3, Green 4 and up
+/* The side panel can be folded away. A small card with the year then stays on the map; on phones there is no side panel to fold. */
+const folded = () => !narrow.matches && $("#app").classList.contains("folded");
+function fold(on, save) {
+  $("#app").classList.toggle("folded", on); const b = $("#fold"), text = on ? T.unfold : T.fold; b.setAttribute("aria-expanded", !on); b.setAttribute("aria-label", text); b.title = text;
+  if (save) try { localStorage.setItem("folded", on ? 1 : 0); } catch { /* storage switched off */ }
+}
+$("#fold").onclick = () => fold(!folded(), true);
 function drawPanel() {
   $("#year").textContent = year; const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text;
   const r = at(year), tot = $("#totals"); tot.replaceChildren();
@@ -256,7 +263,7 @@ function drawPanel() {
     if (!r[m]) continue;
     const horse = m === "tram" && co.horse && !split;
     tot.append(el("div", { className: "tot" }, m === "tram" && split ? el("span") : swatch(horse ? "horse" : m), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
-    if (m === "tram" && split) for (const c of ["horse", "ks", "kes", "kks"]) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
+    if (m === "tram" && split) for (const c of ["horse", "ks", "eb", "kes", "kks"]) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
   }
   tot.append(el("div", { className: "tot sum" }, el("span"), el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
   drawFacts();
@@ -271,7 +278,7 @@ function drawPanel() {
 }
 /* Line list and city figures: exact year when known, otherwise the closest earlier list, clearly labelled. */
 function drawFacts() {
-  const f = $("#facts"), num = v => v >= 1e6 ? T.million((v / 1e6).toFixed(v < 1e7 ? 1 : 0).replace(".", T.decimal)) : v.toLocaleString(T.locale); f.replaceChildren(); const pop = N.stats.pop[year]; $("#pop").textContent = pop ? T.pop(num(pop)) : "";
+  const f = $("#facts"), num = v => v >= 1e6 ? T.million((v / 1e6).toFixed(v < 1e7 ? 1 : 0).replace(".", T.decimal)) : v.toLocaleString(T.locale); f.replaceChildren(); const pop = N.stats.pop[year]; const box = $("#pop"), asOf = N.stats.popAt?.[year], when = asOf ? T.popAt(fmtDate(asOf).replace(/(\p{L}{3})\p{L}* \d{4}$/u, "$1")) : ""; box.hidden = !pop; if (pop) { $("#pop b").textContent = T.pop(num(pop)); $("#pop small").textContent = when; }
   const rows = [[T.byTram, N.stats["tram passengers"][year] && num(N.stats["tram passengers"][year])], [T.byCity, N.stats.city?.[year] && num(N.stats.city[year])], [T.bySuburban, N.stats["suburban railway passengers"][year] && num(N.stats["suburban railway passengers"][year])], [T.byMetro, N.stats["metro passengers"][year] && num(N.stats["metro passengers"][year])]].filter(r => r[1]);
   if (rows.length) f.append(el("h2", { textContent: T.journeys(year) }), el("div", {}, ...rows.map(([k, v]) => el("div", { className: "fact" }, el("span", { textContent: k }), el("b", { textContent: v })))));
   for (const [title, pick] of [[T.tramLines, m => m !== "metro"], [T.metroLines, m => m === "metro"]]) {
@@ -290,30 +297,32 @@ function focusEvent(e, row) {
 }
 function buildAll() {
   const v = $("#view-all"); v.append(el("p", { className: "d", textContent: T.allIntro }));
-  for (const r of perYear) { const y = r.y; if (!r.up && !r.down && !pinned(y).length) continue; v.append(el("h3", {}, el("button", { textContent: y, onclick: () => { go(y); tab("year"); } })), el("div", { className: "k", textContent: `${T.updown(km(r.up), km(r.down))}. ${T.inService(km(r.tram), km(r.suburban), km(r.metro))}` }), el("ul", {}, ...pinned(y).map(e => el("li", {}, el("span", { className: "k " + (e.kind || ""), textContent: VERB[e.type] || T.event }), el("span", { textContent: e.title }))))); }
+  for (const r of perYear) { const y = r.y; if (!r.up && !r.down && !pinned(y).length) continue; v.append(el("h3", {}, el("button", { textContent: y, onclick: () => { tab("year"); go(y); if (narrow.matches) scrollTo(0, 0); } })), el("div", { className: "k", textContent: `${T.updown(km(r.up), km(r.down))}. ${T.inService(km(r.tram), km(r.suburban), km(r.metro))}` }), el("ul", {}, ...pinned(y).map(e => el("li", {}, el("span", { className: "k " + (e.kind || ""), textContent: VERB[e.type] || T.event }), el("span", { textContent: e.title }))))); }
 }
 function buildAbout() { const v = $("#view-about"); v.innerHTML = X.about; const t = v.querySelector("#uncertain"); if (t) for (const s of segs.filter(s => s.conf === "low")) t.append(el("tr", {}, el("td", { textContent: s.name }), el("td", { textContent: `${fmtDate(s.open)} – ${s.close ? fmtDate(s.close) : T.today}` }))); }
-function tab(id) { for (const k of ["year", "all", "about"]) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } }
+function tab(id) { for (const k of ["year", "all", "about"]) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id !== "year"); }
 for (const k of ["year", "all", "about"]) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = ["year", "all", "about"], i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + 3) % 3]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Who ran the light rail lines this year, in the order they started. */
 const suburbanCompanies = st => [...new Set(segs.map((s, i) => [s, st[i]]).filter(([, t]) => t.live && !t.susp && t.mode === "suburban").sort((a, b) => a[0].open < b[0].open ? -1 : 1).map(([s]) => (s.op.findLast(([d]) => yr(d) <= year)?.[1] || "").replace(/ \(.*\)/, "").replace("A/S ", "")).filter(Boolean))].join(", ");
+/* Two groups: what the lines are, and what happened to them. */
 function drawLegend() {
-  const l = $("#legend"), st = segs.map(s => stateAt(s, year)), row = (m, t, show, small) => show && el("div", {}, swatch(m), el("span", { textContent: t }, small ? el("small", { textContent: small }) : null)), co = companies(year); const keep = l.querySelector("input")?.checked ?? true;
-  l.replaceChildren(...[...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], T.company[c][1])), row("tram", T.legend.tram, st.some(t => t.live && t.mode === "tram" && !t.horse && !t.co && !t.susp)), row("suburban", T.legend.suburban, st.some(t => t.live && t.mode === "suburban" && !t.susp), suburbanCompanies(st)), row("metro", T.legend.metro, st.some(t => t.live && t.mode === "metro" && !t.susp)), row("depot", T.legend.depot, segs.some((s, i) => s.depot && st[i].live)), row("new", T.legend.new(year), st.some(t => t.isNew && t.live || t.conv || t.elec || t.back)), row("stopped", T.legend.stopped(year), st.some(t => t.stopped)), row("gone", T.legend.gone(year), st.some(t => t.gone)), row("susp", T.legend.susp, st.some(t => t.susp))].filter(Boolean));
-  const c = el("input", { type: "checkbox", checked: keep }); c.onchange = () => map.classList.toggle("hideghost", !c.checked); l.append(el("label", { hidden: !st.some(t => t.past) }, c, el("span", { textContent: T.legend.ghost })));
-  const o = el("input", { type: "checkbox", checked: useScan }); o.onchange = () => { useScan = o.checked; $("#bg").textContent = backgroundText(); paint(); }; if (scanOf(year)[1]) l.append(el("label", {}, o, el("span", { textContent: T.legend.scan })));
+  const st = segs.map(s => stateAt(s, year)), L = T.legend, co = companies(year), running = f => st.some(t => t.live && !t.susp && f(t));
+  const row = (m, text, show, small) => show && el("div", { className: "row" }, swatch(m), el("span", { textContent: text }, small ? el("small", { textContent: small }) : null));
+  const lines = [...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], c === "ks" && co.eb ? T.withEkeberg : T.company[c][1])), row("tram", L.tram, running(t => t.mode === "tram" && !t.horse && !t.co)), row("suburban", L.suburban, running(t => t.mode === "suburban"), suburbanCompanies(st)), row("metro", L.metro, running(t => t.mode === "metro")), row("depot", L.depot, segs.some((s, i) => s.depot && st[i].live))];
+  const changes = [row("new", L.new(year), st.some(t => t.isNew && t.live || t.conv || t.elec || t.back)), row("stopped", L.stopped(year), st.some(t => t.stopped)), row("gone", L.gone(year), st.some(t => t.gone)), row("susp", L.susp, st.some(t => t.susp)), row("ghost", L.ghost, st.some(t => t.past))];
+  $("#legend").replaceChildren(...[lines, changes].map(g => g.filter(Boolean)).filter(g => g.length).map(g => el("div", { className: "grp" }, ...g)));
 }
 
 /* ---------- timeline ---------- */
 const range = $("#range"), track = $("#track"), bars = $("#bars"); const THUMB = 16;
 const tx = y => THUMB / 2 + (y - Y0) / (Y1 - Y0) * (track.clientWidth - THUMB);
 function drawBars() {
-  bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
+  if (!track.clientWidth) return; bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
   const scale = Math.min(up / Math.max(...perYear.map(r => r.up)), (area - base - 1) / Math.max(1, ...perYear.map(r => r.down)));
   bars.append(sv("rect", { id: "cursor", x: 0, y: 0, width: 2, height: h - 20, rx: 1, style: "fill:var(--ink)" }), sv("path", { d: `M${THUMB / 2} ${base}H${w - THUMB / 2}`, style: "stroke:var(--line);stroke-width:1" }));
   for (const r of perYear) { const x = tx(r.y) - bw / 2; if (r.up) { const v = Math.max(1.5, r.up * scale); bars.append(sv("rect", { x, y: base - v - .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--open)" })); } if (r.down) { const v = Math.max(1.5, r.down * scale); bars.append(sv("rect", { x, y: base + .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--close)" })); } }
-  const step = w < 560 ? 25 : 10; for (let y = 1875; y <= Y1; y++) if (y === 1875 || y === Y1 || (y % step === 0 && y > 1880 + (step === 25 ? 5 : 0) && y < Y1 - (step === 25 ? 10 : 5))) { const t = sv("text", { x: tx(y), y: h - 5, "text-anchor": y === 1875 ? "start" : y === Y1 ? "end" : "middle" }); t.textContent = y; if (y === 1875) t.setAttribute("x", 0); if (y === Y1) t.setAttribute("x", w); bars.append(t); }
+  const step = w < 560 ? 25 : 10; for (let y = 1875; y <= Y1; y++) if (y === 1875 || y === Y1 || (y % step === 0 && y > 1880 + (step === 25 ? 5 : 0) && y < Y1 - (w < 1000 ? 10 : 5))) { const t = sv("text", { x: tx(y), y: h - 5, "text-anchor": y === 1875 ? "start" : y === Y1 ? "end" : "middle" }); t.textContent = y; if (y === 1875) t.setAttribute("x", 0); if (y === Y1) t.setAttribute("x", w); bars.append(t); }
   moveCursor();
 }
 function moveCursor() { const x = tx(year); $("#cursor")?.setAttribute("x", x - 1); const b = $("#bubble"); b.textContent = year; b.style.left = Math.max(22, Math.min(track.clientWidth - 22, x)) + "px"; const r = b.getBoundingClientRect(); for (const t of bars.querySelectorAll("text")) { const q = t.getBoundingClientRect(); t.style.opacity = q.right > r.left - 3 && q.left < r.right + 3 ? 0 : 1; } range.setAttribute("aria-valuetext", `${year}: ${T.updown(km(at(year).up), km(at(year).down))}`); }
@@ -325,14 +334,14 @@ const tip = $("#tip"); const hideTip = () => tip.hidden = true;
 function showTip(x, y, lines, above) { tip.replaceChildren(...lines.filter(Boolean).map((t, i) => el(i ? "span" : "b", { textContent: t, style: i ? "display:block" : "" }))); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(6, Math.min(W - w - 6, above ? x - w / 2 : x + 14))}px,${Math.max(6, above ? y - h : y + 16 + h > H ? y - h - 12 : y + 16)}px)`; }
 function pick(px, py) {
   const [x, y] = toWorld(px, py), r = 11 / view.s; let best = null, bd = r * r;
-  for (const s of segs) { const t = stateAt(s, year); if (!t.live && !t.gone && !(t.past && !map.classList.contains("hideghost"))) continue; const rank = t.live || t.gone ? 1 : 1.8;
+  for (const s of segs) { const t = stateAt(s, year); if (!t.live && !t.gone && !t.past) continue; const rank = t.live || t.gone ? 1 : 1.8;
     for (let i = 1; i < s.p.length; i++) { const d = segDist2(x, y, s.p[i - 1], s.p[i]) * rank; if (d < bd) { bd = d; best = s; } } }
   return best;
 }
 function hoverLine(e) {
   const m = map.getBoundingClientRect(), px = e.clientX - m.left, py = e.clientY - m.top, s = pick(px, py); if (!s) { hideTip(); return; }
   const t = stateAt(s, year), op = s.op.findLast(([d]) => yr(d) <= year)?.[1], pause = s.sus.find(([a, b]) => yr(a) <= year && (!b || yr(b) >= year));
-  showTip(px, py, [s.name, s.depot ? T.depot : `${t.horse ? T.horse : MODE[t.mode]}, ${s.line}`, T.opened(fmtDate(s.open)) + (s.close ? T.closed(fmtDate(s.close)) : ""), t.live && op ? T.runBy(op) + (t.co ? ` (${T.company[t.co][0]})` : "") : null, pause ? T.paused(fmtDate(pause[0]), pause[1] ? fmtDate(pause[1]) : T.ongoing, pause[2]) : null, s.conf === "low" ? T.unsure : null]);
+  showTip(px, py, [s.name, s.depot ? T.depot : `${t.horse ? T.horse : MODE[t.mode]}, ${s.line}`, T.opened(fmtDate(s.open)) + (s.close ? T.closed(fmtDate(s.close)) : ""), t.live && op ? T.runBy(op) + (t.co && t.co !== "eb" ? ` (${T.company[t.co][0]})` : "") : null, pause ? T.paused(fmtDate(pause[0]), pause[1] ? fmtDate(pause[1]) : T.ongoing, pause[2]) : null, s.conf === "low" ? T.unsure : null]);
 }
 
 /* ---------- year changes ---------- */
@@ -343,7 +352,7 @@ function go(y, opt = {}) {
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }
 range.oninput = () => { go(+range.value, { drag: true }); };
-addEventListener("keydown", e => { if (e.target.closest?.("input,.tabs") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
+addEventListener("keydown", e => { if (e.target.closest?.("input,.tabs,dialog") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
 addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
@@ -361,9 +370,10 @@ map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", d
 $("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = () => { setFollow(true); followNetwork(true); };
 
 /* ---------- start ---------- */
-new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (w === W && h === H) return; W = w; H = h; if (follow) { Object.assign(view, fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })))); } paint(); layoutCallouts(); }).observe(map);
+new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { Object.assign(view, fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })))); } paint(); layoutCallouts(); }).observe(map);
 new ResizeObserver(drawBars).observe(track);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => { readColors(); repaint(); });
+try { fold(localStorage.getItem("folded") === "1"); } catch { fold(false); }
 readColors(); buildAll(); buildAbout(); W = map.clientWidth; H = map.clientHeight;
 const placeLegend = () => (narrow.matches ? $("#app") : map).append($("#legend")); narrow.addEventListener("change", placeLegend); placeLegend();   // under the map on phones
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();

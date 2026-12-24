@@ -6,7 +6,7 @@ Static HTML, CSS and JavaScript, hosted on GitHub Pages. No build step here: ope
 
 - `js/network.js`, `js/basemap.js` (land and water today) and `js/history.js` (the background by year) are generated and hold no text.
 - `js/text.en.js` and `js/text.nb.js` are generated and hold the names, events and About page in each language.
-- `js/i18n.js` picks the language: the visitor's own choice, then the browser's languages, then English. `?lang=no` and `?lang=en` force one.
+- `js/i18n.js` picks the language: the visitor's own choice, otherwise Norwegian. Visitors whose browser prefers English are asked once. `?lang=no` and `?lang=en` force one.
 - `sources.html` and `kilder.html` list every source, in English and Norwegian.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License.

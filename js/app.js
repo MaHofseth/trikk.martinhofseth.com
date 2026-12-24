@@ -242,8 +242,9 @@ function drawPanel() {
   const r = at(year), tot = $("#totals"); tot.replaceChildren();
   const co = companies(year), split = Object.keys(co).length > 1;
   for (const m of ["tram", "suburban", "metro"]) {
+    if (!r[m]) continue;
     const horse = m === "tram" && co.horse && !split;
-    tot.append(el("div", { className: "tot" + (r[m] ? "" : " zero") }, m === "tram" && split ? el("span") : swatch(horse ? "horse" : m), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
+    tot.append(el("div", { className: "tot" }, m === "tram" && split ? el("span") : swatch(horse ? "horse" : m), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
     if (m === "tram" && split) for (const c of ["horse", "ks", "kes", "kks"]) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
   }
   tot.append(el("div", { className: "tot sum" }, el("span"), el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));

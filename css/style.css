@@ -36,7 +36,6 @@ h1{font-size:17px;font-weight:700;margin:0}
 #totals{margin:12px 0 4px;display:grid;gap:2px}
 .tot{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;font-size:14px;padding:3px 0}
 .tot b{font-variant-numeric:tabular-nums;font-weight:600}
-.tot.zero{color:var(--ink2)} .tot.zero svg{opacity:.35}
 .tot.part{font-size:13px;color:var(--ink2);padding:1px 0} .tot.part b{font-weight:500}
 .tot.sum{border-top:1px solid var(--line);margin-top:3px;padding-top:6px;font-weight:600}
 h2{font-size:15px;margin:20px 0 4px}

@@ -1,15 +1,15 @@
 :root{
   color-scheme:light dark;
-  --land:#f1f3f0; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#dcdfdc; --road2:#cdd2d0; --rail:#b9c0c1; --place:#5d6b72;
+  --land:#f1f3f0; --built:#e4dfd4; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#d0d3cf; --road2:#bdc3c1; --rail:#a9b1b2; --place:#5d6b72;
   --panel:#ffffff; --ink:#15222b; --ink2:#50606a; --line:#d8dedf; --hover:#eef2f3; --accent:#15222b;
-  --tram:#1c6ddd; --suburban:#b87400; --metro:#cf2447; --open:#00875a; --close:#7a4fc0; --ghost:#8b979d;
+  --horse:#6b3a1a; --ks:#5a8500; --kks:#a8143c; --tram:#1c6ddd; --suburban:#b87400; --metro:#cf2447; --open:#00875a; --close:#7a4fc0; --ghost:#8b979d;
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
   --txt:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
-  --land:#171d21; --water:#0e2532; --wood:#1b2723; --park:#20302a; --road:#262e33; --road2:#313b41; --rail:#46525a; --place:#93a2aa;
+  --land:#171d21; --built:#2a3338; --water:#0e2532; --wood:#1b2723; --park:#20302a; --road:#3a454c; --road2:#4a565e; --rail:#5c6972; --place:#93a2aa;
   --panel:#11161a; --ink:#e9eff2; --ink2:#a3b1b9; --line:#2b353b; --hover:#1d252a; --accent:#e9eff2;
-  --tram:#4a93f5; --suburban:#c98a1b; --metro:#ec4a66; --open:#1fa574; --close:#9a78e0; --ghost:#6b7981;
+  --horse:#eac7ae; --ks:#b4e04a; --kks:#f0524a; --tram:#4a93f5; --suburban:#c98a1b; --metro:#ec4a66; --open:#1fa574; --close:#9a78e0; --ghost:#6b7981;
 }}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -37,6 +37,7 @@ h1{font-size:17px;font-weight:700;margin:0}
 .tot{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;font-size:14px;padding:3px 0}
 .tot b{font-variant-numeric:tabular-nums;font-weight:600}
 .tot.zero{color:var(--ink2)} .tot.zero svg{opacity:.35}
+.tot.part{font-size:13px;color:var(--ink2);padding:1px 0} .tot.part b{font-weight:500}
 .tot.sum{border-top:1px solid var(--line);margin-top:3px;padding-top:6px;font-weight:600}
 h2{font-size:15px;margin:20px 0 4px}
 #changes{list-style:none;margin:0;padding:0}
@@ -57,7 +58,7 @@ a{color:var(--tram)}
 .fact{display:flex;justify-content:space-between;font-size:14px;padding:3px 0} .fact b{font-weight:600;font-variant-numeric:tabular-nums}
 .lines{list-style:none;margin:4px 0 0;padding:0} .lines li{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35} .lines li:first-child{border-top:0}
 .lines small{display:block;color:var(--ink2);font-size:12.5px} .num{height:20px;min-width:30px;padding:0 4px;border-radius:4px;display:grid;place-items:center;font:700 12px/1 var(--txt);color:var(--panel);justify-self:start}
-.num.tram{background:var(--tram)} .num.suburban{background:var(--suburban)} .num.metro{background:var(--metro)}
+.num.tram{background:var(--tram)} .num.horse{background:var(--horse)} .num.ks{background:var(--ks)} .num.kes{background:var(--tram)} .num.joint{background:var(--ink2)} .num.suburban{background:var(--suburban)} .num.metro{background:var(--metro)}
 #quiet{color:var(--ink2);padding:6px 0}
 #quiet p{margin:0 0 10px}
 #quiet button,.jump{border:1px solid var(--line);border-radius:6px;padding:6px 11px;color:var(--ink);margin:0 6px 6px 0}
@@ -85,11 +86,12 @@ a{color:var(--tram)}
 .seg.live{display:inline}
 .seg.tram{--w:3.4px} .seg.tram .main{stroke:var(--tram)}
 .seg.tram.depot{--w:1.8px}
+.seg.ks .main{stroke:var(--ks)} .seg.kks .main{stroke:var(--kks)}
 .seg.suburban{--w:4.8px} .seg.suburban .main{stroke:var(--suburban)}
 .seg.suburban .core{display:inline;stroke:var(--land);stroke-width:calc(5px*var(--k));stroke-linecap:butt!important;stroke-dasharray:calc(1.6px*var(--k)) calc(7px*var(--k))}
 .seg.metro{--w:6px} .seg.metro .main{stroke:var(--metro)}
 .seg.metro .core{display:inline;stroke:var(--land);stroke-width:calc(1.5px*var(--k))}
-.seg.horse .main{stroke-dasharray:calc(5px*var(--k)) calc(5.5px*var(--k))}
+.seg.horse .main{stroke:var(--horse);stroke-dasharray:calc(7px*var(--k)) calc(5px*var(--k))}
 .seg.susp .main{opacity:.45;stroke-dasharray:calc(2px*var(--k)) calc(6px*var(--k))} .seg.susp .core{display:none}
 .seg.ghost{display:inline} .seg.ghost .main{stroke:var(--ghost);opacity:.6;stroke-width:calc(1.4px*var(--k));stroke-dasharray:calc(.1px*var(--k)) calc(4px*var(--k))}
 .seg.ghost .case,.seg.ghost .core{display:none}
@@ -112,6 +114,7 @@ a{color:var(--tram)}
 #legend{position:absolute;left:14px;bottom:14px;background:var(--panel);border-radius:8px;box-shadow:0 1px 5px rgb(10 25 35/.22);padding:8px 13px;font-size:13px;display:grid;gap:3px}
 #legend div,#legend label{display:grid;grid-template-columns:32px auto;align-items:center;gap:9px}
 #legend label{cursor:pointer;border-top:1px solid var(--line);margin-top:4px;padding-top:6px} #legend input{margin:0;justify-self:center;accent-color:var(--tram)}
+#legend small{display:block;font-size:11px;line-height:1.25;color:var(--ink2)}
 #legend [hidden]{display:none}
 #credit{position:absolute;right:8px;bottom:5px;font-size:11px;color:var(--ink2);text-shadow:0 0 3px var(--land)} #credit a{color:inherit}
 #tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--panel);border-radius:7px;padding:7px 11px;font-size:13px;line-height:1.4;max-width:270px;z-index:5} #tip b{display:block}

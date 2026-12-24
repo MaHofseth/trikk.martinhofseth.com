@@ -6,14 +6,12 @@
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
   --txt:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
 }
-/* Dark mode is for the panel, the timeline and the boxes on the map. The map itself stays light, so its colours (the first line above) are not repeated here. */
+/* --land, --water and --block must match the dark maps made by tools/background/recolor.py */
 @media (prefers-color-scheme:dark){:root{
+  --land:#1a2024; --block:#3d3a34; --water:#13364a; --wood:#1f2c26; --park:#263a30; --road:#39434a; --road2:#485359; --rail:#5c6972; --place:#93a2aa;
   --panel:#11161a; --ink:#e9eff2; --ink2:#a3b1b9; --line:#2b353b; --hover:#1d252a; --accent:#e9eff2; --link:#4a93f5;
-  --horse:#9a5a2e; --kks:#c4284e; --open:#1fa574; --close:#9a78e0; --cut:#f0594a;   /* the line colours are shared by the map and the legend, so they must work on both light and dark */
-}
-#net,#over,#credit,#tip{--panel:#ffffff; --ink:#15222b; --ink2:#50606a}
-#net,#over,.pin{--open:#00875a; --close:#7a4fc0}   /* same circles in the list as on the map */
-.pin:not(.n),.num.joint{--ink2:#50606a}}
+  --horse:#eac7ae; --ks:#b4e04a; --kks:#f0524a; --tram:#4a93f5; --suburban:#c98a1b; --metro:#ec4a66; --open:#1fa574; --close:#9a78e0; --cut:#f0594a; --ghost:#6b7981;
+}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{font:15px/1.5 var(--txt);color:var(--ink);background:var(--panel);-webkit-font-smoothing:antialiased}
@@ -64,6 +62,7 @@ h2{font-size:15px;margin:20px 0 4px}
 button.ev:hover,.ev.on{background:var(--hover)}
 .pin{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 var(--txt);color:#fff;background:var(--ink2);margin-top:1px}
 .pin.o{background:var(--open)} .pin.c{background:var(--close)} .pin.n{background:none;color:var(--ink2);border:1.5px solid var(--line)}
+@media (prefers-color-scheme:dark){.pin:not(.n){color:#0c1114}}
 .ev .t{font-weight:600;line-height:1.35}
 .ev .d{color:var(--ink2);font-size:13px}
 .ev p{margin:3px 0 0;font-size:14px;line-height:1.5}
@@ -73,7 +72,7 @@ a{color:var(--link)}
 .d{color:var(--ink2);font-size:13px;margin:0 0 6px}
 .fact{display:flex;justify-content:space-between;font-size:14px;padding:3px 0} .fact b{font-weight:600;font-variant-numeric:tabular-nums}
 .lines{list-style:none;margin:4px 0 0;padding:0} .lines li{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35} .lines li:first-child{border-top:0}
-.lines small{display:block;color:var(--ink2);font-size:12.5px} .num{height:20px;min-width:30px;padding:0 4px;border-radius:4px;display:grid;place-items:center;font:700 12px/1 var(--txt);color:#fff;justify-self:start}
+.lines small{display:block;color:var(--ink2);font-size:12.5px} .num{height:20px;min-width:30px;padding:0 4px;border-radius:4px;display:grid;place-items:center;font:700 12px/1 var(--txt);color:var(--panel);justify-self:start}
 .num.tram{background:var(--tram)} .num.horse{background:var(--horse)} .num.ks{background:var(--ks)} .num.kes{background:var(--tram)} .num.joint{background:var(--ink2)} .num.suburban{background:var(--suburban)} .num.metro{background:var(--metro)}
 #quiet{color:var(--ink2);padding:6px 0}
 #quiet p{margin:0 0 10px}

@@ -1,13 +1,13 @@
 :root{
   color-scheme:light dark;
-  --land:#f1f3f0; --built:#e4dfd4; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#d0d3cf; --road2:#bdc3c1; --rail:#a9b1b2; --place:#5d6b72;
+  --land:#f1f3f0; --built:#e4dfd4; --block:#dcd4c5; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#d0d3cf; --road2:#bdc3c1; --rail:#a9b1b2; --place:#5d6b72;
   --panel:#ffffff; --ink:#15222b; --ink2:#50606a; --line:#d8dedf; --hover:#eef2f3; --accent:#15222b;
   --horse:#6b3a1a; --ks:#5a8500; --kks:#a8143c; --tram:#1c6ddd; --suburban:#b87400; --metro:#cf2447; --open:#00875a; --close:#7a4fc0; --ghost:#8b979d;
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
   --txt:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
-  --land:#171d21; --built:#2a3338; --water:#0e2532; --wood:#1b2723; --park:#20302a; --road:#3a454c; --road2:#4a565e; --rail:#5c6972; --place:#93a2aa;
+  --land:#171d21; --built:#2a3338; --block:#303a40; --water:#0e2532; --wood:#1b2723; --park:#20302a; --road:#3a454c; --road2:#4a565e; --rail:#5c6972; --place:#93a2aa;
   --panel:#11161a; --ink:#e9eff2; --ink2:#a3b1b9; --line:#2b353b; --hover:#1d252a; --accent:#e9eff2;
   --horse:#eac7ae; --ks:#b4e04a; --kks:#f0524a; --tram:#4a93f5; --suburban:#c98a1b; --metro:#ec4a66; --open:#1fa574; --close:#9a78e0; --ghost:#6b7981;
 }}

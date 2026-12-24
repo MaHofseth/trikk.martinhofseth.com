@@ -41,10 +41,10 @@ const km = m => { const k = m / 1000; return k === 0 ? "0" : k < 10 ? k.toFixed(
 const map = $("#map"), canvas = $("#base"), ctx = canvas.getContext("2d"), world = $("#world"), over = $("#over"), callouts = $("#callouts");
 const view = { x: 0, y: 0, s: .05 }; let W = 0, H = 0, follow = true, year = Y0, anim = 0, focusIds = null;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","built","water","wood","park","road","road2","rail","place"]) C[k] = css("--" + k); };
+let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","built","block","water","wood","park","road","road2","rail","place"]) C[k] = css("--" + k); };
 const P = {}; for (const k of ["sea","lakes","wood","park","river"]) P[k] = new Path2D(B[k]);
 /* Dated parts of the background: [from, path], railways [from, to, path], and water that has since been filled in [until, path]. 0 = there before 1875. */
-const past = window.HISTORY, H0 = {}; for (const k of ["built","streets","roadMinor","roadMajor","rail","sea"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: new Path2D(r.at(-1)) }));
+const past = window.HISTORY, H0 = {}; for (const k of ["blocks","built","streets","roadMinor","roadMajor","rail","sea"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: new Path2D(r.at(-1)) }));
 const then = k => H0[k].filter(r => k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b));
 const [bx0, by0, bx1, by1] = B.box;
 const toScreen = (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2];
@@ -63,9 +63,9 @@ function drawBase() {
   ctx.lineJoin = ctx.lineCap = "round";
   const fill = (k, c) => { ctx.fillStyle = c; ctx.fill(P[k], "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const r of P[k] ? [{ p: P[k] }] : then(k)) ctx.stroke(r.p); };
   const fillThen = (k, c) => { ctx.fillStyle = c; for (const r of then(k)) ctx.fill(r.p, "evenodd"); };
-  fillThen("built", C.built); fill("wood", C.wood); fill("park", C.park); fill("sea", C.water); fill("lakes", C.water); fillThen("sea", C.water); line("river", C.water, Math.max(1.4, 9 * s * 1.6));
-  if (s > .13) line("streets", C.road, Math.min(3, 7 * s));
-  line("roadMinor", C.road, Math.max(.7, Math.min(4, 10 * s))); line("roadMajor", C.road2, Math.max(1, Math.min(5, 14 * s))); line("rail", C.rail, .8);
+  fillThen("built", C.built); if (s > .1) line("streets", C.land, Math.min(9, 11 * s));   // from 1970 streets are cut out of the built-up area; before that the blocks are traced from the old maps
+  fill("wood", C.wood); fill("park", C.park); fillThen("blocks", C.block); fill("sea", C.water); fill("lakes", C.water); fillThen("sea", C.water); line("river", C.water, Math.max(1.4, 9 * s * 1.6));
+  line("roadMinor", C.road, Math.max(.7, Math.min(4, 10 * s))); line("roadMajor", C.road, Math.max(1, Math.min(4, 12 * s))); line("rail", C.rail, .8);
   drawPlaces(dpr);
 }
 function drawPlaces(dpr) {

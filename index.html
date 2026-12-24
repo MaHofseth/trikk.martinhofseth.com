@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oslo on rails, 1875–2026</title>
+<meta name="description" content="Every year of Oslo's tram and metro network on one map, from the first horse tram in 1875 to today.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://trikk.martinhofseth.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Oslo on rails, 1875–2026">
+<meta property="og:description" content="Every year of Oslo's tram and metro network on one map, from the first horse tram in 1875 to today.">
+<meta property="og:url" content="https://trikk.martinhofseth.com/">
+<meta property="og:image" content="https://trikk.martinhofseth.com/preview.jpg">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="Map of Oslo in 1966, with the first metro lines opening and tram lines closing">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6ddd'/%3E%3Cpath d='M7 23 14 9l5 9 6-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="panel" aria-label="Year details">
+    <header>
+      <h1>Oslo on rails</h1>
+      <nav class="tabs" role="tablist" aria-label="Panel view">
+        <button role="tab" id="tab-year" aria-controls="view-year" aria-selected="true">This year</button>
+        <button role="tab" id="tab-all" aria-controls="view-all" aria-selected="false" tabindex="-1">All changes</button>
+        <button role="tab" id="tab-about" aria-controls="view-about" aria-selected="false" tabindex="-1">About</button>
+      </nav>
+    </header>
+    <section id="view-year" role="tabpanel" aria-labelledby="tab-year">
+      <div class="yearhead">
+        <div id="year" aria-live="polite">1875</div>
+        <div class="era"><strong id="era-name"></strong><span id="era-text"></span></div>
+      </div>
+      <div id="totals"></div>
+      <h2 id="changes-title">What changed</h2>
+      <ol id="changes"></ol>
+      <div id="quiet" hidden></div>
+      <div id="facts"></div>
+    </section>
+    <section id="view-all" role="tabpanel" aria-labelledby="tab-all" hidden></section>
+    <section id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden></section>
+  </aside>
+
+  <main id="map" aria-label="Map of Oslo's tram and metro tracks">
+    <canvas id="base" aria-hidden="true"></canvas>
+    <svg id="net" aria-hidden="true"><g id="world"></g></svg>
+    <svg id="over" aria-hidden="true"></svg>
+    <div id="callouts"></div>
+    <div id="mapctl">
+      <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+      <button id="zout" title="Zoom out" aria-label="Zoom out">−</button>
+      <button id="fit" title="Fit the network" aria-label="Fit the network to the map" aria-pressed="true"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    </div>
+    <div id="legend"></div>
+    <div id="tip" role="status" hidden></div>
+    <div id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Present-day shoreline and streets.</div>
+  </main>
+
+  <footer id="time" aria-label="Timeline">
+    <div class="transport">
+      <button id="prevc" title="Previous year with a change" aria-label="Previous year with a change">⏮</button>
+      <button id="play" aria-label="Play through the years">▶</button>
+      <button id="nextc" title="Next year with a change" aria-label="Next year with a change">⏭</button>
+    </div>
+    <div id="track">
+      <svg id="bars" aria-hidden="true"></svg>
+      <input id="range" type="range" min="1875" max="2026" step="1" value="1875" aria-label="Year">
+      <div id="bubble" aria-hidden="true"></div>
+    </div>
+  </footer>
+</div>
+<script src="js/basemap.js"></script>
+<script src="js/network.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

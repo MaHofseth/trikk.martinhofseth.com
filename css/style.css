@@ -101,36 +101,37 @@ a{color:var(--link)}
 /* map */
 #map{grid-row:1;position:relative;overflow:hidden;background:var(--land);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #map.drag{cursor:grabbing}
-#map>canvas,#map>svg{position:absolute;inset:0;width:100%;height:100%}
+#stage{position:absolute;inset:0} #map.drag #stage{will-change:transform}
+#stage>canvas,#stage>svg{position:absolute;inset:0;width:100%;height:100%} #stage>canvas{pointer-events:none} #stage>svg{overflow:visible}
 #over,#callouts{pointer-events:none}
 #net{pointer-events:none}
-#net path{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.case{stroke:var(--land);stroke-width:calc(var(--w,4px)*var(--k) + 3px*var(--k))}
-.main{stroke-width:calc(var(--w,4px)*var(--k))}
+#net path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke} #net .halo{vector-effect:none}   /* widths in screen pixels at every scale; the halo is drawn along its length, so it uses --k */
+.case{stroke:var(--land);stroke-width:calc(var(--w,4px) + 3px)}
+.main{stroke-width:var(--w,4px)}
 .core{display:none}
 .seg{display:none}
 .seg.live{display:inline}
 .seg.tram{--w:3.4px} .seg.tram .main{stroke:var(--tram)}
 .seg.ks .main{stroke:var(--ks)} .seg.kks .main{stroke:var(--kks)}
-.seg.suburban{--w:6.2px} .seg.hkb .main{stroke:var(--hkb)} .seg.eb .main{stroke:var(--eb)} .seg.bb .main{stroke:var(--bb)} .seg.suburban.kes .main{stroke:var(--tram)} .seg.all .main{stroke:var(--suburban);stroke-width:calc((var(--w) - 1.2px)*var(--k))} .seg.ak .main{stroke:var(--ak)} .seg.os .main{stroke:var(--tram)}   /* yellow is light rail, the edge is the company */
-.seg.suburban .core{display:inline;stroke:var(--suburban);stroke-width:calc((var(--w) - 3px)*var(--k))}
+.seg.suburban{--w:6.2px} .seg.hkb .main{stroke:var(--hkb)} .seg.eb .main{stroke:var(--eb)} .seg.bb .main{stroke:var(--bb)} .seg.suburban.kes .main{stroke:var(--tram)} .seg.all .main{stroke:var(--suburban);stroke-width:calc(var(--w) - 1.2px)} .seg.ak .main{stroke:var(--ak)} .seg.os .main{stroke:var(--tram)}   /* yellow is light rail, the edge is the company */
+.seg.suburban .core{display:inline;stroke:var(--suburban);stroke-width:calc(var(--w) - 3px)}
 .seg.metro{--w:6px} .seg.metro .main{stroke:var(--metro)}
-.seg.metro .core{display:inline;stroke:var(--land);stroke-width:calc(1.5px*var(--k))}
+.seg.metro .core{display:inline;stroke:var(--land);stroke-width:1.5px}
 .seg.live.depot{--w:1.8px} .seg.live.depot .core{display:none}
 .seg.live.loop{--w:2.3px} .seg.live.loop .core{display:none}
 .seg.suburban.depot .main,.seg.suburban.loop .main{stroke:var(--suburban)}   /* too thin for an edge */
-.seg.horse .main{stroke:var(--horse);stroke-dasharray:calc(7px*var(--k)) calc(5px*var(--k))}
-.seg.susp .main{opacity:.45;stroke-dasharray:calc(2px*var(--k)) calc(6px*var(--k))} .seg.susp .core{display:none}
-.seg.ghost{display:inline} .seg.ghost .main{stroke:var(--ghost);opacity:.6;stroke-width:calc(1.4px*var(--k));stroke-dasharray:calc(.1px*var(--k)) calc(4px*var(--k))}
+.seg.horse .main{stroke:var(--horse);stroke-dasharray:7px 5px}
+.seg.susp .main{opacity:.45;stroke-dasharray:2px 6px} .seg.susp .core{display:none}
+.seg.ghost{display:inline} .seg.ghost .main{stroke:var(--ghost);opacity:.6;stroke-width:1.4px;stroke-dasharray:.1px 4px}
 .seg.ghost .case,.seg.ghost .core{display:none}
-.seg.gone{display:inline} .seg.gone .main{stroke:var(--close);stroke-width:calc(3.4px*var(--k));stroke-dasharray:calc(7px*var(--k)) calc(7px*var(--k))}
+.seg.gone{display:inline} .seg.gone .main{stroke:var(--close);stroke-width:3.4px;stroke-dasharray:7px 7px}
 .seg.gone .core{display:none}
-.halo{stroke:var(--open);opacity:0;stroke-width:calc(13px*var(--k))}
-.seg.new .halo,.seg.conv .halo{opacity:.32}
-.seg.stopped .halo{stroke:var(--close);opacity:.28}
+.halo{display:none;stroke:var(--open);opacity:0;stroke-width:calc(13px*var(--k))}
+.seg.new .halo,.seg.conv .halo{display:inline;opacity:.32}
+.seg.stopped .halo{display:inline;stroke:var(--close);opacity:.28}
 .seg.new .halo.go{animation:draw 1.1s ease-out both}
-@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.hi{stroke:var(--ink);opacity:0;stroke-width:calc(15px*var(--k))} .seg.focus .hi{opacity:.22}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}} @keyframes draw2{from{stroke-dashoffset:1}to{stroke-dashoffset:0}} .seg.new .halo.go.b{animation-name:draw2}   /* a second name starts the animation again */
+.hi{display:none;stroke:var(--ink);stroke-width:15px} .seg.focus .hi{display:inline;opacity:.22}
 #net.focus .seg:not(.focus) .main,#net.focus .seg:not(.focus) .core{opacity:.25}
 /* one line picked: everything else steps back */
 #net.line>g>g:not(#route) .main,#net.line>g>g:not(#route) .core{opacity:.2} #net.line>g>g:not(#route) .halo{opacity:0;animation:none}

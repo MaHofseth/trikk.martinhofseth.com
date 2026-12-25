@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const N = window.NETWORK, B = window.BASEMAP, Y0 = 1875, Y1 = 2026;
+const N = window.NETWORK, Y0 = 1875, Y1 = 2026;
 const $ = s => document.querySelector(s), SVG = "http://www.w3.org/2000/svg";
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
 const sv = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
@@ -20,22 +20,29 @@ const SHOW_CLOSED_EARLIER = false;
 
 /* ---------- model ---------- */
 const segs = N.segments, byId = Object.fromEntries(segs.map(s => [s.id, s]));
-for (const s of segs) { s.p = []; for (let i = 0; i < s.pts.length; i += 2) s.p.push([s.pts[i], s.pts[i + 1]]); s.yo = yr(s.open); s.yc = yr(s.close); s.ye = yr(s.elec); }
+for (const s of segs) { s.p = []; for (let i = 0; i < s.pts.length; i += 2) s.p.push([s.pts[i], s.pts[i + 1]]); s.yo = yr(s.open); s.yc = yr(s.close); s.ye = yr(s.elec);
+  s.ym = s.modes.map(([d, k, quiet]) => [yr(d), k, quiet]); s.yp = s.op.map(([d]) => yr(d)); s.ys = s.sus.map(([a, b, , yard]) => [yr(a), yr(b) ?? 9999, yard]);   // years as numbers: stateAt runs for every stretch and year
+  let [a, b] = s.p[0], [c, d] = s.p[0]; for (const [x, y] of s.p) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } s.box = [a, b, c, d]; }
 const eventsBy = {}; for (const e of N.events) (eventsBy[e.y] ||= []).push(e);
-const modeAt = (s, y) => { let m = s.modes[0][1]; for (const [d, k] of s.modes) if (yr(d) <= y) m = k; return m; };
+const modeAt = (s, y) => { let m = s.ym[0][1]; for (const [d, k] of s.ym) if (d <= y) m = k; return m; };
+const recent = new Map();   // states of the last few years, by stretch
 function stateAt(s, y) {
+  let m = recent.get(y); if (!m) { if (recent.size > 5) recent.delete(recent.keys().next().value); recent.set(y, m = new Map()); }
+  let t = m.get(s); if (!t) m.set(s, t = findState(s, y)); return t;
+}
+function findState(s, y) {
   const live = s.yo <= y && (s.yc === null || s.yc > y);
-  const off = (a, b, k) => yr(a) <= k && (!b || yr(b) > k), was = s.yo < y && s.sus.some(([a, b]) => off(a, b, y - 1));
+  const paused = k => s.ys.some(([a, b]) => a <= k && b > k), now = paused(y), was = s.yo < y && paused(y - 1);
   const sure = !(s.depot === 3 && s.conf === "low");   // a loop first seen on a map is not an opening that year
-  const mode = modeAt(s, y), run = live && (s.co[s.op.findLastIndex(([d]) => yr(d) <= y)] || null);
-  return { live, elec: live && s.ye === y && s.yo < y, stopped: live && !was && s.sus.some(([a, b]) => yr(a) === y && off(a, b, y)), back: live && was && !s.sus.some(([a, b]) => off(a, b, y)), isNew: sure && s.yo === y, gone: sure && s.yc === y, past: SHOW_CLOSED_EARLIER && s.yc !== null && s.yc < y + !sure, mode,
+  const mode = modeAt(s, y), run = live && (s.co[s.yp.findLastIndex(d => d <= y)] || null);
+  return { live, elec: live && s.ye === y && s.yo < y, stopped: live && !was && s.ys.some(([a, b]) => a === y && b > y), back: live && was && !now, isNew: sure && s.yo === y, gone: sure && s.yc === y, past: SHOW_CLOSED_EARLIER && s.yc !== null && s.yc < y + !sure, mode,
     co: !live ? null : mode === "suburban" ? (y >= 1975 ? "all" : run || "os") : y < 1924 ? run : null,   // street trams were one company from 1924; "os" is Oslo Sporveier, and "all" is the years when it ran every light rail line
-    conv: s.yo < y && s.modes.slice(1).some(([d, , quiet]) => !quiet && yr(d) === y), horse: live && s.ye !== null && s.ye > y,
-    susp: live && s.sus.some(([a, b]) => off(a, b, y)), yard: live && s.sus.some(([a, b, , d]) => d && off(a, b, y)) };   // yard: no passengers, but still the way to a depot
+    conv: s.yo < y && s.ym.some(([d, , quiet], i) => i && !quiet && d === y), horse: live && s.ye !== null && s.ye > y,
+    susp: live && now, yard: live && s.ys.some(([a, b, d]) => d && a <= y && b > y) };   // yard: no passengers, but still the way to a depot
 }
 const perYear = []; for (let y = Y0; y <= Y1; y++) {
   const r = { y, up: 0, down: 0, tram: 0, suburban: 0, metro: 0 };
-  for (const s of segs) { if (s.depot) continue; const t = stateAt(s, y); if (t.live && !t.susp) r[t.mode] += s.len; if ((t.isNew && !t.stopped && !t.gone) || t.back) r.up += s.len; if (t.gone && !t.isNew || t.stopped) r.down += s.len; }
+  for (const s of segs) { if (s.depot || s.yo > y || s.yc && s.yc < y) continue; const t = findState(s, y); if (t.live && !t.susp) r[t.mode] += s.len; if ((t.isNew && !t.stopped && !t.gone) || t.back) r.up += s.len; if (t.gone && !t.isNew || t.stopped) r.down += s.len; }
   perYear.push(r);
 }
 const at = y => perYear[y - Y0];
@@ -43,15 +50,27 @@ const changeYears = perYear.filter(r => r.up || r.down || (eventsBy[r.y] || []).
 const km = m => { const k = m / 1000; return k === 0 ? "0" : k < 10 ? k.toFixed(1).replace(".", T.decimal) : Math.round(k).toString(); };
 
 /* ---------- view ---------- */
-const map = $("#map"), canvas = $("#base"), ctx = canvas.getContext("2d"), world = $("#world"), over = $("#over"), callouts = $("#callouts");
+const map = $("#map"), stage = $("#stage"), canvas = $("#base"), ctx = canvas.getContext("2d"), names = $("#names"), pen = names.getContext("2d"), world = $("#world"), over = $("#over"), callouts = $("#callouts");
 const view = { x: 0, y: 0, s: .05 }; let W = 0, H = 0, follow = true, year = Y0, anim = 0, focusIds = null, line = null;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","block","water","wood","park","road","road2","rail","place"]) C[k] = css("--" + k); };
-const P = {}; for (const k of ["sea","lakes","wood","park","river"]) P[k] = new Path2D(B[k]);
-/* Dated parts of the background: [from, path], railways [from, to, path], and water that has since been filled in [until, path]. 0 = there before 1875. */
-const past = window.HISTORY, H0 = {}; for (const k of ["blocks","streets","roadMinor","roadMajor","rail","sea"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: new Path2D(r.at(-1)) }));
-const then = k => H0[k].filter(r => k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b));
-const [bx0, by0, bx1, by1] = B.box;
+let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","block","water","wood","park","road","road2","rail","place"]) C[k] = css("--" + k); C.txt = css("--txt"); };
+/* The background comes in separate files after the page has started: water and woods, dated parts, and the city blocks of the period shown. The lines are on the map before any of it. */
+const files = {}; function need(name) { return files[name] ||= new Promise((ok, no) => document.body.append(Object.assign(document.createElement("script"), { src: `js/${name}.js${I18N.v}`, async: true, onload: ok, onerror: () => { delete files[name]; no(); } }))); }
+const shape = d => { let p; return () => p ||= new Path2D(d); };   // made the first time it is drawn
+const P = {}, H0 = {}, BLOCKS = [[0, 1896], [1896, 1932], [1932, 1938], [1938, 1949], [1949, 1970]], blocks = {}; let past = null;
+const blocksAt = y => BLOCKS.find(([a, b]) => a <= y && y < b)?.[1];
+function wantBlocks(b) { if (!b || blocks[b]) return; need("blocks-" + b).then(() => { blocks[b] ||= shape(window.BLOCKS[b]); repaint(); }, () => {}); }
+function loadBackground() {
+  need("basemap").then(() => { for (const k of ["sea","lakes","wood","park","river"]) P[k] = shape(window.BASEMAP[k]); repaint(); }, () => {});
+  /* Dated parts of the background: [from, path], railways [from, to, path], and water that has since been filled in [until, path]. 0 = there before 1875. */
+  need("history").then(() => { past = window.HISTORY; for (const k of ["rail","sea"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: shape(r.at(-1)) })); $("#bg").textContent = backgroundText(); repaint(); }, () => {});
+}
+/* Today's streets, from 1970, in squares with the year each part is from: [year, x0, y0, x1, y1, path]. Main roads come first, and side streets with finer parks and lakes when the reader zooms in. Before 1970 the old maps show the streets. */
+let roadYears = [1970]; const ROADS = {}, NEAR = .1, closeUp = (s, y = year) => y >= 1970 && s > NEAR;
+const addRoads = o => { for (const k in o) ROADS[k] = typeof o[k] === "string" ? shape(o[k]) : o[k].map(([y, a, b, c, d, p]) => ({ y, box: [a, b, c, d], p: shape(p) })); roadYears = [...new Set(Object.values(ROADS).flatMap(v => Array.isArray(v) ? v.map(r => r.y) : 1970))].sort((a, b) => a - b); repaint(); };
+function wantRoads(s) { if (year < 1970) return; if (!ROADS.major) need("roads").then(() => ROADS.major || addRoads(window.ROADS), () => {}); if (s > NEAR && !ROADS.street) need("streets").then(() => ROADS.street || addRoads(window.STREETS), () => {}); }
+const then = k => (H0[k] || []).filter(r => k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b));
+const [bx0, by0, bx1, by1] = N.box;
 const toScreen = (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2];
 const toWorld = (px, py) => [(px - W / 2) / view.s + view.x, (py - H / 2) / view.s + view.y];
 const minS = () => Math.max(W / (bx1 - bx0), H / (by1 - by0));
@@ -66,56 +85,96 @@ const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
 /* Every sheet is recoloured beforehand in the colours of the website (tools/background/recolor.py). */
 function sheet(name) {
   const q = sheets[name] ||= new Image();
-  if (!q.src) { q.onload = () => { q.ok = true; repaint(); }; q.src = `maps/${name}.webp${I18N.v}`; }
+  if (!q.src) { q.src = `maps/${name}.webp${I18N.v}`; q.decode().then(() => { q.ok = true; repaint(); }, () => {}); }   // decoded in the background, so the map never stops for it
   return q.ok ? q : null;
 }
-const backgroundText = () => T.background(scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]);
-function drawBase() {
-  const dpr = Math.min(2, devicePixelRatio || 1), s = view.s, px = 1 / s;
-  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = C.land; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (W / 2 - view.x * s), dpr * (H / 2 - view.y * s));
-  ctx.lineJoin = ctx.lineCap = "round";
-  const fill = (k, c) => { ctx.fillStyle = c; ctx.fill(P[k], "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const r of P[k] ? [{ p: P[k] }] : then(k)) ctx.stroke(r.p); };
-  const fillThen = (k, c) => { ctx.fillStyle = c; for (const r of then(k)) ctx.fill(r.p, "evenodd"); };
-  fill("wood", C.wood); fill("park", C.park); fillThen("blocks", C.block); fill("sea", C.water); fill("lakes", C.water); fillThen("sea", C.water); line("river", C.water, Math.max(1.4, 9 * s * 1.6));
-  if (s > .1) line("streets", C.road, Math.max(.6, Math.min(3, 5 * s)));   // from 1970; before that the old maps show the streets themselves
-  line("roadMinor", C.road, Math.max(.7, Math.min(4, 10 * s))); line("roadMajor", C.road, Math.max(1, Math.min(4, 12 * s))); line("rail", C.rail, .8);
-  const fade = Math.min(1, (s - .07) / .06), m = fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
-  drawPlaces(dpr);
+const backgroundText = () => past ? T.background(scanOf(year)[1] || past.maps.findLast(m => m[0] <= year)[1]) : "";
+/* The background is slow to draw, so it is kept as a picture a little larger than the map (EDGE_PX on each side). Moving the map moves the picture; it is only drawn again when it no longer covers the map, when the year changes something in it, or when the map comes to rest at a new scale. */
+const EDGE_PX = () => W < 620 ? 64 : 120, slow = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
+const dprNow = () => Math.min(2, devicePixelRatio || 1);
+let pic = null, aim = null;   // the view the picture was drawn for, and where a flight is going
+const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
+const fadeAt = s => Math.min(1, (s - .07) / .06);
+function baseKey(s) { const m = fadeAt(s) > 0 && scanOf(year)[1]; return [W, H, dprNow(), !!P.sea, blocksAt(year) && blocks[blocksAt(year)] ? blocksAt(year) : "", m && sheet(m) ? m : "", year < 1970 ? "" : roadYears.findLast(y => y <= year) + (ROADS.major ? "r" : "") + (closeUp(s) ? ROADS.street ? "s" : "n" : ""), ...["rail","sea"].map(k => (H0[k] || []).map((r, i) => (k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b)) ? i : "").join())].join("|"); }
+const covers = (p, v) => { const e = EDGE_PX(), hw = (W / 2 + e + 1) / p.s, hh = (H / 2 + e + 1) / p.s; return Math.abs(v.x - p.x) + W / 2 / v.s <= hw && Math.abs(v.y - p.y) + H / 2 / v.s <= hh; };
+function placeBase(moving) {
+  wantBlocks(blocksAt(year)); wantRoads(view.s); const fresh = pic && pic.key === baseKey(pic.s);
+  if (!fresh || !covers(pic, view) || (moving ? view.s / pic.s > 2.5 : pic.s !== view.s)) {
+    const v = !moving ? view : aim && covers(aim, view) ? aim : pic && view.s < pic.s ? { x: view.x, y: view.y, s: view.s / 1.5 } : view;   // zooming out: draw more than is needed now, and sharpen it at rest
+    drawBase(v); pic = { x: v.x, y: v.y, s: v.s, key: baseKey(v.s) };
+  }
+  const d = dprNow(), k = view.s / pic.s, r = q => Math.round(q * d) / d;
+  canvas.style.transform = `translate(${r((pic.x - view.x) * view.s)}px,${r((pic.y - view.y) * view.s)}px)${k === 1 ? "" : ` scale(${k})`}`;
 }
-function drawPlaces(dpr) {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-  const used = labelBoxes.map(b => [b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] / 2]).concat([[W - 180, H - 12, 185]]), names = new Set(marks.ends.map(q => q.n)), pts = netPts();
+function drawBase(v) {
+  const dpr = slow ? Math.min(1.5, dprNow()) : dprNow(), s = v.s, px = 1 / s, e = EDGE_PX(), w = W + 2 * e, h = H + 2 * e;
+  sizeTo(canvas, Math.round(w * dpr), Math.round(h * dpr)); canvas.style.cssText = `left:${-e}px;top:${-e}px;width:${w}px;height:${h}px`;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = C.land; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - v.x * s), dpr * (h / 2 - v.y * s));
+  ctx.lineJoin = ctx.lineCap = "round";
+  const fill = (k, c) => { if (!P[k]) return; ctx.fillStyle = c; ctx.fill(P[k](), "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const p of P[k] ? [P[k]] : then(k).map(r => r.p)) ctx.stroke(p()); };
+  const town = blocks[blocksAt(year)];
+  const fine = closeUp(s) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } fill("wood", C.wood); fill(fine ? "park1" : "park", C.park); if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } fill("sea", C.water); fill(fine ? "lakes1" : "lakes", C.water); ctx.fillStyle = C.water; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * s * 1.6));
+  if (year >= 1970) {
+    const x0 = v.x - w / 2 / s, x1 = v.x + w / 2 / s, y0 = v.y - h / 2 / s, y1 = v.y + h / 2 / s; ctx.strokeStyle = C.road;
+    const roads = (k, width, alpha = 1) => { ctx.lineWidth = width * px; ctx.globalAlpha = alpha; for (const q of ROADS[k] || []) if (q.y <= year && q.box[0] < x1 && q.box[2] > x0 && q.box[1] < y1 && q.box[3] > y0) ctx.stroke(q.p()); ctx.globalAlpha = 1; };
+    const major = Math.max(1, Math.min(4, 12 * s)), minor = Math.max(.7, Math.min(4, 10 * s)); roads("minorT", minor, .4); roads("majorT", major, .4);   // tunnels are paler: no streets meet them
+    if (closeUp(s)) roads("street", Math.max(.6, Math.min(3, 5 * s))); roads("minor", minor); roads("major", major);
+  }
+  line("rail", C.rail, .8);
+  const fade = fadeAt(s), m = fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = slow ? "medium" : "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
+}
+const widths = new Map();
+function drawPlaces() {
+  const ctx = pen, dpr = dprNow(), e = EDGE_PX(), w0 = W + 2 * e, h0 = H + 2 * e; sizeTo(names, Math.round(w0 * dpr), Math.round(h0 * dpr)); names.style.cssText = `left:${-e}px;top:${-e}px;width:${w0}px;height:${h0}px`;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, names.width, names.height);
+  ctx.setTransform(dpr, 0, 0, dpr, dpr * e, dpr * e); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  const used = labelBoxes.map(b => [b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] / 2]).concat([[W - 180, H - 12, 185]]), ends = new Set(marks.ends.map(q => q.n)), crowd = netPts();
   for (const p of N.places) {
-    if (names.has(p.n) || year < p.from || year > p.to) continue;
+    if (ends.has(p.n) || year < p.from || year > p.to) continue;
     if (view.s < p.s || (view.s > .12 && year < 1970)) continue;
-    let [x, y] = toScreen(p.x, p.y); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue;
-    ctx.font = `${p.w ? "italic " : ""}500 ${p.r === 1 ? 14 : 12.5}px ${css("--txt")}`;
-    const w = ctx.measureText(p.n).width / 2 + 7;
+    let [x, y] = toScreen(p.x, p.y); if (x < -e || y < -e || x > W + e || y > H + e) continue;
+    ctx.font = `${p.w ? "italic " : ""}500 ${p.r === 1 ? 14 : 12.5}px ${C.txt}`;
+    let w = widths.get(p); if (!w) widths.set(p, w = ctx.measureText(p.n).width / 2 + 7);
     const taken = (a, b) => used.some(u => Math.abs(u[0] - a) < u[2] + w && Math.abs(u[1] - b) < 17);
-    if (!p.w) { let best = null; for (const [dx, dy] of [[0, 0], [0, -15], [0, 15], [w * .6, 0], [-w * .6, 0], [0, -28], [0, 28], [w * 1.1, 0], [-w * 1.1, 0], [w * 1.7, 0], [-w * 1.7, 0]]) { const n = pts.filter(q => Math.abs(q[0] - x - dx) < w && Math.abs(q[1] - y - dy) < 11).length * 3 + (Math.abs(dx) + Math.abs(dy)) * .05 + (taken(x + dx, y + dy) ? 99 : 0); if (!best || n < best[0]) best = [n, dx, dy]; if (!n) break; } if (best[0] > 12) continue; x += best[1]; y += best[2]; }
+    if (!p.w) { let best = null; for (const [dx, dy] of [[0, 0], [0, -15], [0, 15], [w * .6, 0], [-w * .6, 0], [0, -28], [0, 28], [w * 1.1, 0], [-w * 1.1, 0], [w * 1.7, 0], [-w * 1.7, 0]]) { const n = crowd(x + dx - w, y + dy - 11, x + dx + w, y + dy + 11) * 3 + (Math.abs(dx) + Math.abs(dy)) * .05 + (taken(x + dx, y + dy) ? 99 : 0); if (!best || n < best[0]) best = [n, dx, dy]; if (!n) break; } if (best[0] > 12) continue; x += best[1]; y += best[2]; }
     if (taken(x, y)) continue;
     used.push([x, y, w]); ctx.strokeStyle = p.w ? C.water : C.land; ctx.lineWidth = 3; ctx.strokeText(p.n, x, y); ctx.fillStyle = C.place; ctx.fillText(p.n, x, y);
   }
 }
-/* Screen points along every visible line, at most ~10 px apart, for label placement. */
+/* How many screen points, at most ~10 px apart along every visible line, are inside a box. For label placement. Points are sorted into squares of 32 px, so a box only looks at its own. */
+let crowdKey = "", crowdNow = null, drawing = 0; const CELL = 32;
 function netPts() {
-  const out = []; for (const s of segs) { if (!s.on) continue; for (let i = 1; i < s.p.length; i++) { const a = toScreen(...s.p[i - 1]), b = toScreen(...s.p[i]), n = Math.min(60, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10)); for (let j = 0; j < n; j++) { const x = a[0] + (b[0] - a[0]) * j / n, y = a[1] + (b[1] - a[1]) * j / n; if (x > -20 && y > -20 && x < W + 20 && y < H + 20) out.push([x, y]); } } } return out;
+  const key = [view.x, view.y, view.s, W, H, drawing].join(); if (key === crowdKey) return crowdNow; crowdKey = key;
+  const cols = Math.ceil((W + 40) / CELL) + 1, rows = Math.ceil((H + 40) / CELL) + 1, grid = new Array(cols * rows), s = view.s, ox = W / 2 - view.x * s, oy = H / 2 - view.y * s;
+  for (const g of segs) {
+    if (!g.on || g.box[2] * s + ox < -20 || g.box[0] * s + ox > W + 20 || g.box[3] * s + oy < -20 || g.box[1] * s + oy > H + 20) continue;
+    let ax = g.p[0][0] * s + ox, ay = g.p[0][1] * s + oy;
+    for (let i = 1; i < g.p.length; i++) { const bx = g.p[i][0] * s + ox, by = g.p[i][1] * s + oy, n = Math.min(60, Math.ceil(Math.hypot(bx - ax, by - ay) / 10)); for (let j = 0; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; if (x > -20 && y > -20 && x < W + 20 && y < H + 20) (grid[((y + 20) / CELL | 0) * cols + ((x + 20) / CELL | 0)] ||= []).push(x, y); } ax = bx; ay = by; }
+  }
+  const col = v => Math.max(0, Math.min(cols - 1, (v + 20) / CELL | 0)), row = v => Math.max(0, Math.min(rows - 1, (v + 20) / CELL | 0));
+  return crowdNow = (x0, y0, x1, y1) => { let n = 0; for (let r = row(y0), re = row(y1); r <= re; r++) for (let c = col(x0), ce = col(x1); c <= ce; c++) { const q = grid[r * cols + c]; if (q) for (let i = 0; i < q.length; i += 2) if (q[i] > x0 && q[i] < x1 && q[i + 1] > y0 && q[i + 1] < y1) n++; } return n; };
 }
-let raf = 0;
-function paint() { raf = 0; clampView(); world.setAttribute("transform", `translate(${W / 2 - view.x * view.s} ${H / 2 - view.y * view.s}) scale(${view.s})`); world.style.setProperty("--k", 1 / view.s); drawOver(); drawBase(); }
-const repaint = () => { if (!raf) raf = requestAnimationFrame(paint); };
+let raf = 0, onlyMoving = true, shown = null;   // shown: the view the lines and labels were last drawn for
+/* While the map is dragged, everything on it is one finished picture that is only moved. */
+function paint(moving = false) {
+  clampView();
+  if (moving && shown && shown.s === view.s && pic && pic.s === view.s && covers(pic, view)) { stage.style.transform = `translate(${(shown.x - view.x) * view.s}px,${(shown.y - view.y) * view.s}px)`; return; }
+  stage.style.transform = ""; shown = { ...view };
+  world.setAttribute("transform", `translate(${W / 2 - view.x * view.s} ${H / 2 - view.y * view.s}) scale(${view.s})`); under.style.setProperty("--k", 1 / view.s);
+  drawOver(); placeBase(moving); drawPlaces();
+}
+const repaint = (moving = false) => { onlyMoving &&= moving; if (!raf) raf = requestAnimationFrame(() => { const m = onlyMoving; raf = 0; onlyMoving = true; paint(m); }); };
 
-function boundsOf(list) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const s of list) for (const [x, y] of s.p) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a, b, c, d]; }
+function boundsOf(list) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const s of list) { if (s.box) { const q = s.box; a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]); continue; } for (const [x, y] of s.p) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } } return [a, b, c, d]; }
 function fitTarget(b, pad = W < 620 ? .06 : .13, maxS = .42) {
   const w = Math.max(300, b[2] - b[0]), h = Math.max(300, b[3] - b[1]);
   return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, s: Math.max(minS(), Math.min(maxS, W * (1 - 2 * pad) / w, H * (1 - 2 * pad) / h)) };
 }
 function flyTo(t, ms = 650) {
   cancelAnimationFrame(anim); if (calm.matches || document.hidden || !ms) { Object.assign(view, t); paint(); layoutCallouts(); return; }
-  const a = { ...view }, t0 = performance.now(); callouts.style.opacity = 0;
-  const step = now => { const u = Math.min(1, (now - t0) / ms), e = 1 - (1 - u) ** 3; view.s = a.s * (t.s / a.s) ** e; view.x = a.x + (t.x - a.x) * e; view.y = a.y + (t.y - a.y) * e; paint(); if (u < 1) anim = requestAnimationFrame(step); else layoutCallouts(); };
+  const a = { ...view }, t0 = performance.now(); callouts.style.opacity = 0; Object.assign(view, t); clampView(); aim = { ...view }; Object.assign(view, a);
+  const step = now => { const u = Math.min(1, (now - t0) / ms), e = 1 - (1 - u) ** 3; view.s = a.s * (t.s / a.s) ** e; view.x = a.x + (t.x - a.x) * e; view.y = a.y + (t.y - a.y) * e; if (u < 1) { paint(true); anim = requestAnimationFrame(step); } else { aim = null; paint(); layoutCallouts(); } };
   anim = requestAnimationFrame(step);
 }
 function followNetwork(force) {
@@ -144,13 +203,14 @@ const near = (p, list, r = 70) => list.some(s => { for (let i = 1; i < s.p.lengt
 /* Arrows are only for new track that was used in one direction. They point the way the trams ran. */
 const oneWayNew = y => segs.filter(s => s.yo === y && s.way && stateAt(s, y).live).map(s => ({ s, dir: s.way.find(([, a, b]) => yr(a) <= y && (!b || yr(b) > y))?.[0] })).filter(a => a.dir);
 function drawNetwork() {
-  const st = new Map(segs.map(s => [s, stateAt(s, year)])), before = segs.filter(s => { const t = stateAt(s, year - 1); return t.live; });
+  drawing++; shown = null;   // labels and pins must be drawn again, not just moved
+  const st = new Map(segs.map(s => [s, stateAt(s, year)]));
   for (const [s, t] of st) {
     s.on = t.live || t.gone; const cls = ["seg"];
     if (t.live) { cls.push("live", t.mode); if (t.isNew) cls.push("new"); if (t.conv || t.elec || t.back) cls.push("conv"); if (t.stopped) cls.push("stopped"); if (t.co) cls.push(t.co); if (t.horse) cls.push("horse"); if (t.susp && !t.yard) cls.push("susp"); if (s.depot || t.yard) cls.push(s.depot === 3 ? "loop" : "depot"); }
     else if (t.gone) cls.push("gone"); else if (t.past) cls.push("ghost");
     if (focusIds?.has(s.id)) cls.push("focus");
-    for (const g of [s.u, s.g, s.c]) g.setAttribute("class", cls.join(" "));
+    const c = cls.join(" "); if (s.cls !== c) { s.cls = c; for (const g of [s.u, s.g, s.c]) g.setAttribute("class", c); }
     const red = t.live && t.mode === "metro", layer = t.live && (s.depot || t.yard) ? side : red ? metro : t.live && t.mode === "tram" ? street : lines, core = red ? metroCores : cores; if (s.g.parentNode !== layer) layer.append(s.g); if (s.c.parentNode !== core) core.append(s.c);
   }
   const live = segs.filter(s => st.get(s).live), added = segs.filter(s => st.get(s).isNew), gone = segs.filter(s => st.get(s).gone);
@@ -161,7 +221,7 @@ function drawNetwork() {
   for (const e of list) { const o = e.segs.map(i => byId[i]).filter(Boolean), a = o.filter(s => s.yc === year), b = o.filter(s => s.yo === year); if (e.type === "reroute" && a.length && b.length) marks.swaps.push([mid(a), mid(b)]); }
   if (line) drawRoute();
   if (year === lastDrawn) return; lastDrawn = year;
-  for (const s of added) { s.halo.classList.remove("go"); void s.halo.getBoundingClientRect(); s.halo.setAttribute("stroke-dasharray", 1); s.halo.classList.add("go"); }
+  for (const s of added) { s.halo.setAttribute("stroke-dasharray", 1); s.halo.classList.add("go"); s.halo.classList.toggle("b"); }
 }
 let lastDrawn = null;
 /* ---------- one line's route ---------- */
@@ -230,7 +290,7 @@ function pinSpots() {
 /* ---------- overlay: arrows, termini, callouts ---------- */
 function arrowPath(x, y, a, r) { const c = Math.cos(a), s = Math.sin(a), q = (u, v) => `${(x + u * c - v * s).toFixed(1)} ${(y + u * s + v * c).toFixed(1)}`; return `M${q(r, 0)}L${q(-r * .75, r * .82)}L${q(-r * .3, 0)}L${q(-r * .75, -r * .82)}Z`; }
 function drawOver() {
-  over.replaceChildren(); const add = (t, a, txt) => { const e = sv(t, a); if (txt) e.textContent = txt; over.append(e); return e; };
+  const all = document.createDocumentFragment(), add = (t, a, txt) => { const e = sv(t, a); if (txt) e.textContent = txt; all.append(e); return e; };
   const style = "fill:var(--open);stroke:var(--land);stroke-width:1.5;paint-order:stroke";
   for (const { s, dir } of marks.arrows) {
     const pts = (dir > 0 ? s.p : [...s.p].reverse()).map(p => toScreen(...p)); let total = 0; for (let i = 1; i < pts.length; i++) total += Math.sqrt(dist2(pts[i], pts[i - 1]));
@@ -245,12 +305,12 @@ function drawOver() {
   }
   const spots = pinSpots(), used = [narrow.matches ? [0, H - 22, 215, 22] : [W - 52, 0, 52, 118], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : []), ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
-  const pts = netPts();
+  const crowd = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
     const [x, y] = toScreen(...q.p); if (x < 0 || y < 0 || x > W || y > H || (q.s.depot && view.s < .16)) continue;
     add("circle", { cx: x, cy: y, r: 3.6, style: "fill:var(--panel);stroke:var(--ink);stroke-width:2" });
     const w = q.n.length * 6.7 + 6; let best = null;
-    for (const [bx, by, an, ax, ay] of [[x + 8, y - 8, "start", 9, 4], [x - 8 - w, y - 8, "end", -9, 4], [x - w / 2, y + 7, "middle", 0, 19], [x - w / 2, y - 22, "middle", 0, -10]]) { const b = [bx, by, w, 16]; if (clash(b) || bx < 4 || bx + w > W - 4) continue; const c = pts.filter(p => p[0] > bx && p[0] < bx + w && p[1] > by && p[1] < by + 16).length; if (!best || c < best[0]) best = [c, b, an, ax, ay]; }
+    for (const [bx, by, an, ax, ay] of [[x + 8, y - 8, "start", 9, 4], [x - 8 - w, y - 8, "end", -9, 4], [x - w / 2, y + 7, "middle", 0, 19], [x - w / 2, y - 22, "middle", 0, -10]]) { const b = [bx, by, w, 16]; if (clash(b) || bx < 4 || bx + w > W - 4) continue; const c = crowd(bx, by, bx + w, by + 16); if (!best || c < best[0]) best = [c, b, an, ax, ay]; }
     if (!best) continue; used.push(best[1]); add("text", { x: x + best[3], y: y + best[4], "text-anchor": best[2] }, q.n);
   }
   labelBoxes = used;
@@ -260,6 +320,7 @@ function drawOver() {
     if (L > 14) { const u = (L - 12) / L, tx = ex + (x - ex) * u, ty = ey + (y - ey) * u, col = c.k === "o" ? "--open" : c.k === "c" ? "--close" : "--ink2"; add("path", { d: `M${ex} ${ey}L${tx} ${ty}`, style: `stroke:var(--land);stroke-width:4.5` }); add("path", { d: `M${ex} ${ey}L${tx} ${ty}`, style: `stroke:var(${col});stroke-width:1.8` }); }
   }
   for (const { p, x, y } of spots) { add("circle", { cx: x, cy: y, r: 9.5, style: `fill:var(${kindVar(p.e)});stroke:var(--land);stroke-width:2` }); add("text", { x, y: y + 4, "text-anchor": "middle", style: "fill:var(--panel);stroke:none;font-size:11.5px;font-weight:700" }, String(p.e.n)); }
+  over.replaceChildren(all);
 }
 const kindVar = e => e.kind === "o" ? "--open" : e.kind === "c" ? "--close" : "--ink2";
 let placed = [], labelBoxes = [], notes = true;
@@ -269,9 +330,10 @@ function showNotes(on, save) {
   if (save) { layoutCallouts(); try { localStorage.setItem("notes", on ? 1 : 0); } catch { /* storage switched off */ } }
 }
 function layoutCallouts() {
+  if (stage.style.transform) paint();
   callouts.replaceChildren(); placed = []; drawOver(); if (narrow.matches || line || !notes) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
   const spots = pinSpots(), pins = spots.map(({ p, x, y }) => ({ ...p, pin: p, q: [x, y] })).filter(p => p.q[0] > 0 && p.q[1] > 0 && p.q[0] < W && p.q[1] < H).sort((a, b) => b.e.imp - a.e.imp || a.e.n - b.e.n).slice(0, max);
-  const pts = netPts();
+  const crowd = netPts();
   const no = [[W - 96, 0, 96, 96], narrow.matches ? [0, H - 22, W, 40] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400]], boxes = [], card = $("#panel"); if (folded()) no.push([0, 0, card.offsetWidth + 24, card.offsetHeight + 24]);
   const hit = (a, b, m = 0) => a[0] < b[0] + b[2] + m && a[0] + a[2] + m > b[0] && a[1] < b[1] + b[3] + m && a[1] + a[3] + m > b[1];
   for (const p of pins) {
@@ -282,7 +344,7 @@ function layoutCallouts() {
       let cost = r * .12; if (b[0] < 8 || b[1] < 8 || b[0] + w > W - 8 || b[1] + h > H - 22) cost += 900;
       for (const n of no) if (hit(b, n)) cost += 500; for (const n of boxes) if (hit(b, n, 8)) cost += 800;
       for (const n of labelBoxes) if (hit(b, n, 2)) cost += 90;
-      for (const q of pts) if (q[0] > b[0] - 4 && q[0] < b[0] + w + 4 && q[1] > b[1] - 4 && q[1] < b[1] + h + 4) cost += 1.6;
+      cost += 1.6 * crowd(b[0] - 4, b[1] - 4, b[0] + w + 4, b[1] + h + 4);
       if (!best || cost < best.cost) best = { cost, b };
     }
     if (best.cost > 480) { box.remove(); continue; }
@@ -318,7 +380,7 @@ function drawPanel() {
     if (split) for (const c of m === "tram" ? ["horse", "ks", "kes", "kks"] : Object.keys(EDGE)) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c, m === "suburban"), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
   }
   tot.append(el("div", { className: "tot sum" }, el("span"), el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
-  drawLoops(); drawFacts(); drawLines(); drawCars();
+  drawLoops(); drawFacts(); fillTab();
   const list = pinned(year), ol = $("#changes"), q = $("#quiet"); ol.replaceChildren(); q.replaceChildren(); q.hidden = list.length > 0; $("#changes-title").textContent = list.length ? T.changed(year) : T.unchanged(year);
   for (const e of list) {
     const phone = narrow.matches, text = el("p", { textContent: e.text }), body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: `${VERB[e.type] || T.event} · ${fmtDate(e.date)}` }), phone ? null : text);
@@ -377,7 +439,7 @@ function drawCars() {
   });
 }
 let sticky = null;
-function setFocus(ids) { if (line) ids = null; focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); }
+function setFocus(ids) { if (line) ids = null; focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) { s.cls = null; for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); } }
 function focusEvent(e, row) {
   if (line) { setLine(null); setFollow(wasFollowing); drawNetwork(); }
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (sticky === e) { sticky = null; setFocus(null); followNetwork(true); return; }
@@ -389,8 +451,16 @@ function buildAll() {
   for (const r of perYear) { const y = r.y; if (!r.up && !r.down && !pinned(y).length) continue; v.append(el("h3", {}, el("button", { textContent: y, onclick: () => { tab("year"); go(y); if (narrow.matches) scrollTo(0, 0); } })), el("div", { className: "k", textContent: `${T.updown(km(r.up), km(r.down))}. ${T.inService(km(r.tram), km(r.suburban), km(r.metro))}` }), el("ul", {}, ...pinned(y).map(e => el("li", {}, el("span", { className: "k " + (e.kind || ""), textContent: VERB[e.type] || T.event }), el("span", { textContent: e.title }))))); }
 }
 function buildAbout() { const v = $("#view-about"); v.innerHTML = X.about; const t = v.querySelector("#uncertain"); if (t) for (const s of segs.filter(s => s.conf === "low")) t.append(el("tr", {}, el("td", { textContent: s.name }), el("td", { textContent: `${fmtDate(s.open)} – ${s.close ? fmtDate(s.close) : T.today}` }))); }
+/* Tabs are filled when they are open, and only when the year has changed since the last time. */
+let open = "year"; const filled = {};
+function fillTab() {
+  const key = open === "lines" || open === "cars" ? year : 1; if (filled[open] === key) return; filled[open] = key;
+  if (open === "lines") { drawLines(); if (line) setLine(line); }
+  if (open === "cars") { if (window.CARS) drawCars(); else need("cars").then(() => { if (open === "cars") drawCars(); }, () => { filled.cars = null; }); }
+  if (open === "all") buildAll(); if (open === "about") buildAbout();
+}
 const TABS = ["year", "lines", "cars", "all", "about"];
-function tab(id) { for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); }   // these two are about all years: phones hide the map and the timeline
+function tab(id) { open = id; fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); }   // these two are about all years: phones hide the map and the timeline
 for (const k of TABS) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + o.length) % o.length]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Two groups: what the lines are, and what happened to them. */
@@ -404,16 +474,18 @@ function drawLegend() {
 
 /* ---------- timeline ---------- */
 const range = $("#range"), track = $("#track"), bars = $("#bars"); const THUMB = 16;
-const tx = y => THUMB / 2 + (y - Y0) / (Y1 - Y0) * (track.clientWidth - THUMB);
+const tx = y => THUMB / 2 + (y - Y0) / (Y1 - Y0) * (trackW - THUMB); let trackW = track.clientWidth;
 function drawBars() {
-  if (!track.clientWidth) return; bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
+  if (!(trackW = track.clientWidth)) return; bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
   const scale = Math.min(up / Math.max(...perYear.map(r => r.up)), (area - base - 1) / Math.max(1, ...perYear.map(r => r.down)));
   bars.append(sv("rect", { id: "cursor", x: 0, y: 0, width: 2, height: h - 20, rx: 1, style: "fill:var(--ink)" }), sv("path", { d: `M${THUMB / 2} ${base}H${w - THUMB / 2}`, style: "stroke:var(--line);stroke-width:1" }));
   for (const r of perYear) { const x = tx(r.y) - bw / 2; if (r.up) { const v = Math.max(1.5, r.up * scale); bars.append(sv("rect", { x, y: base - v - .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--open)" })); } if (r.down) { const v = Math.max(1.5, r.down * scale); bars.append(sv("rect", { x, y: base + .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--cut)" })); } }
   const step = w < 560 ? 25 : 10; for (let y = 1875; y <= Y1; y++) if (y === 1875 || y === Y1 || (y % step === 0 && y > 1880 + (step === 25 ? 5 : 0) && y < Y1 - (w < 1000 ? 10 : 5))) { const t = sv("text", { x: tx(y), y: h - 5, "text-anchor": y === 1875 ? "start" : y === Y1 ? "end" : "middle" }); t.textContent = y; if (y === 1875) t.setAttribute("x", 0); if (y === Y1) t.setAttribute("x", w); bars.append(t); }
+  const left = track.getBoundingClientRect().left; ticks = [...bars.querySelectorAll("text")].map(t => { const q = t.getBoundingClientRect(); return [t, q.left - left, q.right - left]; }); half = $("#bubble").offsetWidth / 2;
   moveCursor();
 }
-function moveCursor() { const x = tx(year); $("#cursor")?.setAttribute("x", x - 1); const b = $("#bubble"); b.textContent = year; b.style.left = Math.max(22, Math.min(track.clientWidth - 22, x)) + "px"; const r = b.getBoundingClientRect(); for (const t of bars.querySelectorAll("text")) { const q = t.getBoundingClientRect(); t.style.opacity = q.right > r.left - 3 && q.left < r.right + 3 ? 0 : 1; } range.setAttribute("aria-valuetext", `${year}: ${T.updown(km(at(year).up), km(at(year).down))}`); }
+let ticks = [], half = 20;   // measured once, so changing year does not make the browser lay out the page
+function moveCursor() { const x = tx(year); $("#cursor")?.setAttribute("x", x - 1); const b = $("#bubble"); b.textContent = year; const at0 = Math.max(22, Math.min(trackW - 22, x)); b.style.left = at0 + "px"; for (const [t, l, r] of ticks) t.style.opacity = r > at0 - half - 3 && l < at0 + half + 3 ? 0 : 1; range.setAttribute("aria-valuetext", `${year}: ${T.updown(km(at(year).up), km(at(year).down))}`); }
 const peek = $("#peek"), hidePeek = () => peek.hidden = true;
 track.onpointermove = e => { const r = track.getBoundingClientRect(), x = e.clientX - r.left, y = Math.round(Y0 + (x - THUMB / 2) / (r.width - THUMB) * (Y1 - Y0)); if (e.buttons || y === year || y < Y0 || y > Y1) return hidePeek();   // the chosen year already has its own marker
   peek.textContent = y; peek.style.left = Math.max(12, Math.min(r.width - 12, x)) + "px"; peek.hidden = false; };
@@ -424,7 +496,7 @@ const tip = $("#tip"); const hideTip = () => tip.hidden = true;
 function showTip(x, y, lines) { tip.replaceChildren(...lines.filter(Boolean).map((t, i) => el(i ? "span" : "b", { textContent: t, style: i ? "display:block" : "" }))); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(6, Math.min(W - w - 6, x + 14))}px,${Math.max(6, y + 16 + h > H ? y - h - 12 : y + 16)}px)`; }
 function pick(px, py) {
   const [x, y] = toWorld(px, py), r = 11 / view.s; let best = null, bd = r * r;
-  for (const s of segs) { const t = stateAt(s, year); if (!t.live && !t.gone && !t.past) continue; const rank = t.live || t.gone ? 1 : 1.8;
+  for (const s of segs) { if (x < s.box[0] - r || x > s.box[2] + r || y < s.box[1] - r || y > s.box[3] + r) continue; const t = stateAt(s, year); if (!t.live && !t.gone && !t.past) continue; const rank = t.live || t.gone ? 1 : 1.8;
     for (let i = 1; i < s.p.length; i++) { const d = segDist2(x, y, s.p[i - 1], s.p[i]) * rank; if (d < bd) { bd = d; best = s; } } }
   return best;
 }
@@ -442,20 +514,20 @@ function go(y, opt = {}) {
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }
-range.oninput = () => { go(+range.value, { drag: true }); };
+let sliding = 0; range.oninput = () => { sliding ||= requestAnimationFrame(() => { sliding = 0; go(+range.value, { drag: true }); }); };   // never more than one year per frame
 addEventListener("keydown", e => { if (e.key === "Escape" && line && !e.target.closest?.("dialog")) { pickLine(null); return; } if (e.target.closest?.("input,.tabs,dialog") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
 addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
-const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; const settled = () => { clearTimeout(settle); settle = setTimeout(layoutCallouts, 180); };
-function zoomAt(px, py, f) { cancelAnimationFrame(anim); const [x, y] = toWorld(px, py); view.s = Math.min(1.1, Math.max(minS(), view.s * f)); view.x = x - (px - W / 2) / view.s; view.y = y - (py - H / 2) / view.s; setFollow(false); hideTip(); repaint(); settled(); }
+let hoverAt = null; const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; const settled = () => { clearTimeout(settle); settle = setTimeout(() => { paint(); layoutCallouts(); }, 180); };
+function zoomAt(px, py, f) { cancelAnimationFrame(anim); const [x, y] = toWorld(px, py); view.s = Math.min(1.1, Math.max(minS(), view.s * f)); view.x = x - (px - W / 2) / view.s; view.y = y - (py - H / 2) / view.s; setFollow(false); hideTip(); repaint(true); settled(); }
 map.addEventListener("wheel", e => { e.preventDefault(); const m = map.getBoundingClientRect(); zoomAt(e.clientX - m.left, e.clientY - m.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
 map.addEventListener("pointerdown", e => { if (e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); pinch = 0; if (ptr.size === 1) { moved = false; start = [e.clientX, e.clientY]; } });
 map.addEventListener("pointermove", e => {
-  const o = ptr.get(e.pointerId); if (!o) { if (e.pointerType === "mouse" && !e.target.closest("button,a,#legend")) hoverLine(e); else hideTip(); return; }
+  const o = ptr.get(e.pointerId); if (!o) { if (e.pointerType === "mouse" && !e.target.closest("button,a,#legend")) { if (!hoverAt) requestAnimationFrame(() => { const q = hoverAt; hoverAt = null; if (q && !ptr.size) hoverLine(q); }); hoverAt = e; } else hideTip(); return; }
   if (!moved && ptr.size === 1 && e.pointerType !== "mouse" && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 7) return;   // a finger is never quite still
   moved = true;
-  if (ptr.size === 1) { const dx = e.clientX - o[0], dy = e.clientY - o[1]; if (dx || dy) { cancelAnimationFrame(anim); view.x -= dx / view.s; view.y -= dy / view.s; if (Math.abs(dx) + Math.abs(dy) > 1) setFollow(false); hideTip(); repaint(); settled(); } ptr.set(e.pointerId, [e.clientX, e.clientY]); }
+  if (ptr.size === 1) { const dx = e.clientX - o[0], dy = e.clientY - o[1]; if (dx || dy) { cancelAnimationFrame(anim); view.x -= dx / view.s; view.y -= dy / view.s; if (Math.abs(dx) + Math.abs(dy) > 1) setFollow(false); hideTip(); repaint(true); settled(); } ptr.set(e.pointerId, [e.clientX, e.clientY]); }
   else { ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = map.getBoundingClientRect(); if (pinch) zoomAt((a[0] + b[0]) / 2 - m.left, (a[1] + b[1]) / 2 - m.top, d / pinch); pinch = d; }
 });
 const wholeNetwork = () => { hideTip(); setFollow(true); wasFollowing = true; followNetwork(true); };
@@ -463,16 +535,18 @@ const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mou
   if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else hoverLine(e); }
   else if (moved && !ptr.size && !follow && narrow.matches && view.s <= fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))).s * 1.05) wholeNetwork();   // phones have no buttons: zooming all the way out shows the whole network again
 };
-map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", () => hideTip());
+map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", () => { hoverAt = null; hideTip(); });
 $("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = wholeNetwork; $("#notes").onclick = () => showNotes(!notes, true);
 
 /* ---------- start ---------- */
 new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { Object.assign(view, fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })))); } paint(); layoutCallouts(); }).observe(map);
 new ResizeObserver(drawBars).observe(track);
 try { fold(localStorage.getItem("folded") === "1"); showNotes(localStorage.getItem("notes") !== "0"); } catch { fold(false); showNotes(true); }
-readColors(); buildAll(); buildAbout(); W = map.clientWidth; H = map.clientHeight;
+readColors(); W = map.clientWidth; H = map.clientHeight;
 const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); if (narrow.matches) $("#key").append($("#barkey")); else $("#time").prepend($("#barkey")); $("#more").open = !narrow.matches; };   // on phones the legend and the figures are folded away
 narrow.addEventListener("change", () => { arrange(); drawPanel(); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
+loadBackground();
+(window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) { for (const [, b] of BLOCKS) wantBlocks(b); for (const f of ["roads", "streets"]) need(f).catch(() => {}); } }, { timeout: 6000 });   // the other periods, once the page is ready
 window.OSLO = { go, stateAt, segs, perYear, view };
 })();

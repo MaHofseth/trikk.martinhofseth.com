@@ -19,8 +19,8 @@
 <meta property="og:image:alt" content="Kart over Oslo i 1966, da de første T-banelinjene åpnet og trikkelinjer ble lagt ned">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6ddd'/%3E%3Cpath d='M7 23 14 9l5 9 6-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=4881229b">
-<script src="js/i18n.js?v=4881229b"></script>
+<link rel="stylesheet" href="css/style.css?v=02584bcd">
+<script src="js/i18n.js?v=02584bcd"></script>
 </head>
 <body>
 <div id="app">
@@ -59,10 +59,13 @@
   </aside>
 
   <main id="map" aria-label="Kart over trikke- og T-banespor i Oslo" data-label="map">
-    <canvas id="base" aria-hidden="true"></canvas>
-    <svg id="net" aria-hidden="true"><g id="world"></g></svg>
-    <svg id="over" aria-hidden="true"></svg>
-    <div id="callouts"></div>
+    <div id="stage">
+      <canvas id="base" aria-hidden="true"></canvas>
+      <canvas id="names" aria-hidden="true"></canvas>
+      <svg id="net" aria-hidden="true"><g id="world"></g></svg>
+      <svg id="over" aria-hidden="true"></svg>
+      <div id="callouts"></div>
+    </div>
     <div id="mapctl">
       <button id="zin" title="Zoom inn" aria-label="Zoom inn" data-title="zoomIn" data-label="zoomIn">+</button>
       <button id="zout" title="Zoom ut" aria-label="Zoom ut" data-title="zoomOut" data-label="zoomOut">−</button>
@@ -86,10 +89,7 @@
   </footer>
 </div>
 <script>I18N.apply()</script>
-<script src="js/basemap.js?v=4881229b"></script>
-<script src="js/history.js?v=4881229b"></script>
-<script src="js/network.js?v=4881229b"></script>
-<script src="js/cars.js?v=4881229b"></script>
+<script src="js/network.js?v=02584bcd"></script>
 <script>I18N.load()</script>
 </body>
 </html>

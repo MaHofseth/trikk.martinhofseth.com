@@ -5,10 +5,10 @@ window.I18N = (() => {
 const STR = {
 en: {
   locale: "en-GB", sources: "sources.html",
-  title: "Oslo on rails", pageTitle: "Oslo on rails, 1875–2026",
+  title: "Oslos spor", pageTitle: "Oslos spor, 1875–2026",
   tabYear: "Year", tabLines: "Lines", tabCars: "Vehicles", tabAll: "Changes", tabAbout: "About",
   details: "Year details", views: "Panel view", map: "Map of Oslo's tram and metro tracks", language: "Language",
-  zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Fit the network", fitLong: "Fit the network to the map", notes: "Show or hide numbers and text boxes", notesLong: "Numbers and text boxes on the map",
+  more2: "Show more", nextYear: "Next year", prevYear: "Previous year", partModes: "Transport types", zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Fit the network", fitLong: "Fit the network to the map", notes: "Show or hide numbers and text boxes", notesLong: "Numbers and text boxes on the map",
   timeline: "Timeline", barUp: "Track opened", barDown: "Track closed", year: "Year",
   credit: 'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <span id="bg"></span>',
   background: m => m ? `Background from maps of ${m}.` : "Background from satellite data and today’s map.",
@@ -17,22 +17,22 @@ en: {
   mode: { tram: "Tram", suburban: "Light rail", metro: "Metro" }, horse: "Horse tram", depot: "Depot track", loop: "Turning loop",
   company: { horse: ["Horse tram", "Kristiania Sporveisselskab"], ks: ["Green Trams", "Kristiania Sporveisselskab"], kes: ["Blue Trams", "Kristiania Elektriske Sporvei"], kks: ["Red Trams", "Kristiania Kommunale Sporveie"], hkb: ["Holmenkolbanen"], eb: ["Ekebergbanen"], ak: ["Akersbanerne"], bb: ["Bærumsbanen"], os: ["Oslo Sporveier"], all: ["Light rail", "Oslo Sporveier"] },
   verb: { opening: "Opened", closure: "Closed", reroute: "Rerouted", conversion: "Converted", electrification: "Electrified", reopening: "Reopened", suspension: "Service paused", company: "Company", fleet: "New vehicles", accident: "Accident", decision: "Decision" }, event: "Event",
-  route: "Route in service", changed: y => `What changed in ${y}`, unchanged: y => `No recorded changes in ${y}`, quiet: "The map shows the network as it stood all year.",
+  route: "Total route in service", changed: y => `What changed in ${y}`, unchanged: y => `No recorded changes in ${y}`, quiet: "The map shows the network as it stood all year.",
   show: "Show on the map", cites: "Sources: ",
   people: "people", more: "Journeys", key: "Map key", popAt: d => `on ${d}`, fold: "Hide the side panel", unfold: "Show the side panel", byTram: "Tram journeys", byCity: "City transport journeys", bySuburban: "Light rail journeys", byMetro: "Metro journeys", journeys: y => `Journeys in ${y}`,
   tramLines: "Tram and light rail lines", metroLines: "Metro lines", line: n => `Line ${n}`, pickLine: "Pick a line to see its route on the map.", clearLine: "Hide the route", noRoute: "The exact route isn’t known, so it can’t be shown.", cutLine: "Part of the route was closed this year and isn’t shown.", older: "This is the closest earlier list found, so later changes are missing.", noEkeberg: "It leaves out the Ekeberg Line.", noLines: "No line list found for this year.",
-  carsIn: y => `Vehicle types in ${y}`, carsDev: "In development", carsNote: "Types are missing, and some years are uncertain. A question mark means we haven’t found when the type was withdrawn. Most drawings are based on photos, and all are to roughly the same scale.", carNew: "New this year", carLast: "Last year", carKnown: y => `Last known in use in ${y}.`, via: "via ",
+  carsIn: y => `Vehicle types in ${y}`, carNew: "New this year", carLast: "Last year", carKnown: y => `Last known in use in ${y}.`, via: "via ",
   allIntro: "Every year with a recorded change. Lengths are route kilometres measured on this map.",
   updown: (u, d) => `${u} km opened or reopened, ${d} km closed or paused`, inService: (t, s, m) => `In service: tram ${t}, light rail ${s}, metro ${m} km.`,
-  today: "today", legend: { horse: "Horse tram", tram: "Electric tram", suburban: "Light rail", metro: "Metro", depot: "Depot track", new: "Opened or renewed", stopped: "Paused", gone: "Closed", susp: "Out of service at year end", ghost: "Closed earlier", way: "One-way track, direction of travel" },
+  today: "today", legend: { horse: "Horse tram", tram: "Tram", suburban: "Light rail", metro: "Metro", depot: "Depot track", new: "Opened or renewed", stopped: "Paused", gone: "Closed", susp: "Out of service at year end", ghost: "Closed earlier", way: "One-way track, direction of travel" },
   opened: d => `Opened ${d}`, closed: d => `, closed ${d}`, runBy: o => `Run by ${o}`, paused: (a, b, why) => `Paused ${a} – ${b}: ${why}`, ongoing: "ongoing", unsure: "Date or route uncertain",
 },
 nb: {
   locale: "nb-NO", sources: "kilder.html",
-  title: "Oslo på skinner", pageTitle: "Oslo på skinner 1875–2026",
+  title: "Oslos spor", pageTitle: "Oslos spor 1875–2026",
   tabYear: "Året", tabLines: "Linjer", tabCars: "Vogntyper", tabAll: "Endringer", tabAbout: "Om",
   details: "Om året", views: "Visning", map: "Kart over trikke- og T-banespor i Oslo", language: "Språk",
-  zoomIn: "Zoom inn", zoomOut: "Zoom ut", fit: "Vis hele nettet", fitLong: "Vis hele nettet på kartet", notes: "Vis eller skjul tall og tekstbokser", notesLong: "Tall og tekstbokser på kartet",
+  more2: "Vis mer", nextYear: "Neste år", prevYear: "Forrige år", partModes: "Transportmidler", zoomIn: "Zoom inn", zoomOut: "Zoom ut", fit: "Vis hele nettet", fitLong: "Vis hele nettet på kartet", notes: "Vis eller skjul tall og tekstbokser", notesLong: "Tall og tekstbokser på kartet",
   timeline: "Tidslinje", barUp: "Åpnet spor", barDown: "Stengt spor", year: "År",
   credit: 'Kartdata © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMaps bidragsytere</a>. <span id="bg"></span>',
   background: m => m ? `Bakgrunn etter kart fra ${m}.` : "Bakgrunn etter satellittdata og dagens kart.",
@@ -41,14 +41,14 @@ nb: {
   mode: { tram: "Trikk", suburban: "Forstadsbane", metro: "T-bane" }, horse: "Hestetrikk", depot: "Spor til vognhall", loop: "Vendesløyfe",
   company: { horse: ["Hestetrikk", "Kristiania Sporveisselskab"], ks: ["Grønntrikken", "Kristiania Sporveisselskab"], kes: ["Blåtrikken", "Kristiania Elektriske Sporvei"], kks: ["Rødtrikken", "Kristiania Kommunale Sporveie"], hkb: ["Holmenkolbanen"], eb: ["Ekebergbanen"], ak: ["Akersbanerne"], bb: ["Bærumsbanen"], os: ["Oslo Sporveier"], all: ["Forstadsbane", "Oslo Sporveier"] },
   verb: { opening: "Åpnet", closure: "Nedlagt", reroute: "Lagt om", conversion: "Oppgradert", electrification: "Elektrifisert", reopening: "Gjenåpnet", suspension: "Innstilt", company: "Selskap", fleet: "Vognpark", accident: "Ulykke", decision: "Vedtak" }, event: "Hendelse",
-  route: "Strekning i drift", changed: y => `Endringer i ${y}`, unchanged: y => `Ingen registrerte endringer i ${y}`, quiet: "Kartet viser nettet slik det lå hele året.",
+  route: "Total strekning i drift", changed: y => `Endringer i ${y}`, unchanged: y => `Ingen registrerte endringer i ${y}`, quiet: "Kartet viser nettet slik det lå hele året.",
   show: "Vis på kartet", cites: "Kilder: ",
   people: "innbyggere", more: "Reiser", key: "Tegnforklaring", popAt: d => `per ${d}.`, fold: "Skjul sidepanelet", unfold: "Vis sidepanelet", byTram: "Reiser med trikk", byCity: "Reiser med Oslo Sporveier", bySuburban: "Reiser med forstadsbane", byMetro: "Reiser med T-bane", journeys: y => `Reiser i ${y}`,
   tramLines: "Trikk og forstadsbane, linjer", metroLines: "T-bane, linjer", line: n => `Linje ${n}`, pickLine: "Velg en linje for å se ruta på kartet.", clearLine: "Skjul ruta", noRoute: "Vi vet ikke nøyaktig hvor linja gikk, så ruta kan ikke vises.", cutLine: "En del av ruta var stengt dette året og vises ikke.", older: "Dette er den nærmeste eldre oversikten vi har funnet, så senere endringer mangler.", noEkeberg: "Ekebergbanen er ikke med.", noLines: "Vi har ikke funnet noen linjeoversikt for dette året.",
-  carsIn: y => `Vogntyper i ${y}`, carsDev: "Under utvikling", carsNote: "Noen vogntyper mangler, og enkelte årstall er usikre. Spørsmålstegn betyr at vi ikke vet når typen gikk ut av trafikk. De fleste tegningene er laget etter bilder, og alle er omtrent i samme målestokk.", carNew: "Ny i år", carLast: "Siste år", carKnown: y => `Sist kjent i bruk i ${y}.`, via: "via ",
+  carsIn: y => `Vogntyper i ${y}`, carNew: "Ny i år", carLast: "Siste år", carKnown: y => `Sist kjent i bruk i ${y}.`, via: "via ",
   allIntro: "Alle år med registrerte endringer. Lengdene er målt i kilometer langs linjene på kartet.",
   updown: (u, d) => `${u} km åpnet eller gjenåpnet, ${d} km nedlagt eller innstilt`, inService: (t, s, m) => `I drift: trikk ${t}, forstadsbane ${s}, T-bane ${m} km.`,
-  today: "i dag", legend: { horse: "Hestetrikk", tram: "Elektrisk trikk", suburban: "Forstadsbane", metro: "T-bane", depot: "Spor til vognhall", new: "Åpnet eller fornyet", stopped: "Innstilt", gone: "Nedlagt", susp: "Ute av drift ved årsskiftet", ghost: "Nedlagt tidligere", way: "Kjøreretning på enveisspor" },
+  today: "i dag", legend: { horse: "Hestetrikk", tram: "Trikk", suburban: "Forstadsbane", metro: "T-bane", depot: "Sidespor", new: "Åpnet eller fornyet", stopped: "Innstilt", gone: "Nedlagt", susp: "Ute av drift ved årsskiftet", ghost: "Nedlagt tidligere", way: "Kjøreretning på enveisspor" },
   opened: d => `Åpnet ${d}`, closed: d => `, nedlagt ${d}`, runBy: o => `Drevet av ${o}`, paused: (a, b, why) => `Innstilt ${a} – ${b}: ${why}`, ongoing: "pågår", unsure: "Usikker dato eller trasé",
 } };
 const known = v => /^(nb|nn|no)\b/i.test(v || "") ? "nb" : /^en\b/i.test(v || "") ? "en" : null;
@@ -72,7 +72,7 @@ function apply() {
 function ask() {
   if (asked || kept || !english) return;
   const box = document.createElement("dialog"); box.id = "ask"; box.lang = "en"; box.setAttribute("aria-labelledby", "ask-title");
-  box.innerHTML = '<h2 id="ask-title" tabindex="-1" autofocus>Norwegian or English?</h2><p>Your browser is set to English. You can change this later at the top of the page.</p><div><button value="nb" lang="nb">Norsk</button><button value="en">English</button></div>';
+  box.innerHTML = `<h2 id="ask-title" tabindex="-1" autofocus>Norwegian or English?</h2><p>Your browser is set to English. You can change this later${matchMedia("(max-width:820px)").matches ? " under “Om”" : " at the top of the page"}.</p><div><button value="nb" lang="nb">Norsk</button><button value="en">English</button></div>`;
   const pick = to => { try { localStorage.setItem("lang", to); } catch { /* storage switched off */ } box.remove(); if (to === "en") location.assign("?lang=en" + location.hash); };
   for (const b of box.querySelectorAll("button")) b.onclick = () => pick(b.value);
   box.oncancel = () => pick("nb");

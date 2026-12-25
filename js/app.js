@@ -70,15 +70,16 @@ let roadYears = [1970]; const ROADS = {}, NEAR = .1, closeUp = (s, y = year) => 
 const addRoads = o => { for (const k in o) ROADS[k] = typeof o[k] === "string" ? shape(o[k]) : o[k].map(([y, a, b, c, d, p]) => ({ y, box: [a, b, c, d], p: shape(p) })); roadYears = [...new Set(Object.values(ROADS).flatMap(v => Array.isArray(v) ? v.map(r => r.y) : 1970))].sort((a, b) => a - b); repaint(); };
 function wantRoads(s) { if (year < 1970) return; if (!ROADS.major) need("roads").then(() => ROADS.major || addRoads(window.ROADS), () => {}); if (s > NEAR && !ROADS.street) need("streets").then(() => ROADS.street || addRoads(window.STREETS), () => {}); }
 const then = k => (H0[k] || []).filter(r => k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b));
-const [bx0, by0, bx1, by1] = N.box;
+const [bx0, by0, bx1, by1] = N.box, FAR0 = -23950, FAR1 = 26170;   // the map, and how far north and south outside.js reaches. A tall window needs more height than the map has
 const toScreen = (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2];
 const toWorld = (px, py) => [(px - W / 2) / view.s + view.x, (py - H / 2) / view.s + view.y];
-const minS = () => Math.max(W / (bx1 - bx0), H / (by1 - by0));
+const minS = () => Math.max(W / (bx1 - bx0), H / (FAR1 - FAR0)), taller = (s, h = H) => h / s > by1 - by0;
 function clampView() {
   view.s = Math.min(1.1, Math.max(minS(), view.s));
   const hw = W / 2 / view.s, hh = H / 2 / view.s;
-  view.x = Math.min(bx1 - hw, Math.max(bx0 + hw, view.x)); view.y = Math.min(by1 - hh, Math.max(by0 + hh, view.y));
+  view.x = Math.min(bx1 - hw, Math.max(bx0 + hw, view.x)); const a = by0 + hh, b = by1 - hh; view.y = Math.min(Math.max(a, b), FAR1 - hh, Math.max(Math.min(a, b), FAR0 + hh, view.y));   // never past the edge, or, when the window is taller than the map, all of the map in view
 }
+function wantOutside(s) { if (taller(s) && !P.seaO) need("outside").then(() => { if (P.seaO) return; const o = window.OUTSIDE; for (const k of ["sea", "lakes", "wood"]) P[k + "O"] = shape(o[k]); H0.railO = o.rail.map(([a, b, d]) => ({ a, b, p: shape(d) })); addRoads(Object.fromEntries(["major", "minor", "majorT", "minorT"].map(k => [k + "O", o[k]]))); }, () => {}); }
 /* The scanned maps themselves, used as background until 1969: [first year, file, x0, y0, x1, y1]. */
 const SCANS = [[0, "1881", -4000, -4300, 3600, 3100], [1896, "1913", -5800, -8400, 9400, 3700], [1932, "1932", -5800, -8400, 9400, 3700], [1949, "1949", -5800, -8400, 9400, 3700], [1970, null]];
 const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {};
@@ -95,10 +96,10 @@ const dprNow = () => Math.min(2, devicePixelRatio || 1);
 let pic = null, aim = null;   // the view the picture was drawn for, and where a flight is going
 const sizeTo = (c, w, h) => { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
 const fadeAt = s => Math.min(1, (s - .07) / .06);
-function baseKey(s) { const m = fadeAt(s) > 0 && scanOf(year)[1]; return [W, H, dprNow(), !!P.sea, blocksAt(year) && blocks[blocksAt(year)] ? blocksAt(year) : "", m && sheet(m) ? m : "", year < 1970 ? "" : roadYears.findLast(y => y <= year) + (ROADS.major ? "r" : "") + (closeUp(s) ? ROADS.street ? "s" : "n" : ""), ...["rail","sea"].map(k => (H0[k] || []).map((r, i) => (k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b)) ? i : "").join())].join("|"); }
+function baseKey(s) { const m = fadeAt(s) > 0 && scanOf(year)[1]; return [W, H, dprNow(), !!P.sea, !!P.seaO, blocksAt(year) && blocks[blocksAt(year)] ? blocksAt(year) : "", m && sheet(m) ? m : "", year < 1970 ? "" : roadYears.findLast(y => y <= year) + (ROADS.major ? "r" : "") + (closeUp(s) ? ROADS.street ? "s" : "n" : ""), ...["rail","railO","sea"].map(k => (H0[k] || []).map((r, i) => (k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b)) ? i : "").join())].join("|"); }
 const covers = (p, v) => { const e = EDGE_PX(), hw = (W / 2 + e + 1) / p.s, hh = (H / 2 + e + 1) / p.s; return Math.abs(v.x - p.x) + W / 2 / v.s <= hw && Math.abs(v.y - p.y) + H / 2 / v.s <= hh; };
 function placeBase(moving) {
-  wantBlocks(blocksAt(year)); wantRoads(view.s); const fresh = pic && pic.key === baseKey(pic.s);
+  wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); const fresh = pic && pic.key === baseKey(pic.s);
   if (!fresh || !covers(pic, view) || (moving ? view.s / pic.s > 2.5 : pic.s !== view.s)) {
     const v = !moving ? view : aim && covers(aim, view) ? aim : pic && view.s < pic.s ? { x: view.x, y: view.y, s: view.s / 1.5 } : view;   // zooming out: draw more than is needed now, and sharpen it at rest
     drawBase(v); pic = { x: v.x, y: v.y, s: v.s, key: baseKey(v.s) };
@@ -114,14 +115,14 @@ function drawBase(v) {
   ctx.lineJoin = ctx.lineCap = "round";
   const fill = (k, c) => { if (!P[k]) return; ctx.fillStyle = c; ctx.fill(P[k](), "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const p of P[k] ? [P[k]] : then(k).map(r => r.p)) ctx.stroke(p()); };
   const town = blocks[blocksAt(year)];
-  const fine = closeUp(s) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } fill("wood", C.wood); fill(fine ? "park1" : "park", C.park); if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } fill("sea", C.water); fill(fine ? "lakes1" : "lakes", C.water); ctx.fillStyle = C.water; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * s * 1.6));
+  const fine = closeUp(s) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } const out = taller(s, h) ? "O" : null; fill("wood", C.wood); if (out) fill("woodO", C.wood); fill(fine ? "park1" : "park", C.park); if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } fill("sea", C.water); if (out) { fill("seaO", C.water); fill("lakesO", C.water); } fill(fine ? "lakes1" : "lakes", C.water); ctx.fillStyle = C.water; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * s * 1.6));
   if (year >= 1970) {
     const x0 = v.x - w / 2 / s, x1 = v.x + w / 2 / s, y0 = v.y - h / 2 / s, y1 = v.y + h / 2 / s; ctx.strokeStyle = C.road;
     const roads = (k, width, alpha = 1) => { ctx.lineWidth = width * px; ctx.globalAlpha = alpha; for (const q of ROADS[k] || []) if (q.y <= year && q.box[0] < x1 && q.box[2] > x0 && q.box[1] < y1 && q.box[3] > y0) ctx.stroke(q.p()); ctx.globalAlpha = 1; };
-    const major = Math.max(1, Math.min(4, 12 * s)), minor = Math.max(.7, Math.min(4, 10 * s)); roads("minorT", minor, .4); roads("majorT", major, .4);   // tunnels are paler: no streets meet them
+    const major = Math.max(1, Math.min(4, 12 * s)), minor = Math.max(.7, Math.min(4, 10 * s)); if (out) { roads("minorTO", minor, .4); roads("majorTO", major, .4); roads("minorO", minor); roads("majorO", major); } roads("minorT", minor, .4); roads("majorT", major, .4);   // tunnels are paler: no streets meet them
     if (closeUp(s)) roads("street", Math.max(.6, Math.min(3, 5 * s))); roads("minor", minor); roads("major", major);
   }
-  line("rail", C.rail, .8);
+  line("rail", C.rail, .8); if (out) line("railO", C.rail, .8);
   const fade = fadeAt(s), m = fade > 0 && scanOf(year), im = m && m[1] && sheet(m[1]); if (im) { ctx.globalAlpha = fade; ctx.imageSmoothingQuality = slow ? "medium" : "high"; ctx.drawImage(im, m[2], m[3], m[4] - m[2], m[5] - m[3]); ctx.globalAlpha = 1; }
 }
 const widths = new Map();
@@ -303,7 +304,7 @@ function drawOver() {
     const cx = (x1 + x2) / 2 - (y2 - y1) * .3, cy = (y1 + y2) / 2 + (x2 - x1) * .3; add("path", { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, style: "fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round" });
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
-  const spots = pinSpots(), used = [narrow.matches ? [0, H - 22, 215, 22] : [W - 52, 0, 52, 118], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : []), ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
+  const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 58, H - 58, 58, 58]] : [[W - 52, 0, 52, 118]], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : []), ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
   const crowd = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
@@ -356,7 +357,7 @@ function layoutCallouts() {
 /* ---------- panel ---------- */
 const COLOR = { horse: "--horse", ks: "--ks", kes: "--tram", kks: "--kks" }, EDGE = { hkb: "--hkb", kes: "--tram", eb: "--eb", ak: "--ak", bb: "--bb", os: "--tram", all: "--suburban" };   // light rail is yellow, with the colour of the company round it
 const swatch = (m, rail) => { const s = sv("svg", { width: 34, height: 12, viewBox: "0 0 34 12" }), l = (c, w, d) => s.append(sv("path", { d: "M2 6H32", style: `stroke:var(${c});stroke-width:${w};${d ? `stroke-dasharray:${d}` : "stroke-linecap:round"}` }));
-  if (m === "tram") l("--tram", 3.4); if (m === "depot") l("--ink2", 1.8); if (rail && m === "all") { l("--suburban", 4.8); return s; } if (rail) { l("--land", 9); l(EDGE[m], 6.4); l("--suburban", 3.2); return s; } if (m === "metro") { l("--metro", 6); l("--panel", 1.5); }
+  if (m === "tram") l("--tram", 3.4); if (m === "depot") l("--ink2", 1.8); if (rail && m === "all") { l("--suburban", 4.4); return s; } if (rail) { l(EDGE[m], 7.4); l("--suburban", 3); return s; } if (m === "metro") { l("--metro", 6); l("--panel", 1.5); }
   if (m === "horse") l("--horse", 3.4, "7 4"); else if (COLOR[m]) l(COLOR[m], 3.4); if (m === "gone") l("--close", 3.4, "7 5"); if (m === "ghost") s.append(sv("path", { d: "M2 6H32", style: "stroke:var(--ghost);stroke-width:2;stroke-dasharray:.1 4.4;stroke-linecap:round" })); if (m === "susp") s.append(sv("path", { d: "M3 6H32", style: "stroke:var(--ink2);stroke-width:3;stroke-dasharray:.1 6;stroke-linecap:round" }));
   if (m === "stopped") s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--close);stroke-width:11;opacity:.28;stroke-linecap:round" }));
   if (m === "new") { s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--open);stroke-width:11;opacity:.32;stroke-linecap:round" })); } if (m === "loop") s.append(sv("circle", { cx: 17, cy: 6, r: 4.6, style: "fill:none;stroke:var(--tram);stroke-width:1.8" })); if (m === "way") s.append(sv("path", { d: arrowPath(17, 6, 0, 6), style: "fill:var(--open)" })); return s; };
@@ -369,9 +370,12 @@ function fold(on, save) {
   $("#app").classList.toggle("folded", on); const b = $("#fold"), text = on ? T.unfold : T.fold; b.setAttribute("aria-expanded", !on); b.setAttribute("aria-label", text); b.title = text;
   if (save) try { localStorage.setItem("folded", on ? 1 : 0); } catch { /* storage switched off */ }
 }
+$("#prev").onclick = () => go(year - 1); $("#next").onclick = () => go(year + 1);   // phones: one year at a time, where the thumb is
+$("#down").onclick = () => scrollTo({ top: map.offsetTop + map.offsetHeight, behavior: calm.matches ? "auto" : "smooth" });   // phones: past the map, to the text
 $("#fold").onclick = () => fold(!folded(), true);
 function drawPanel() {
-  $("#year").textContent = year; $("#year").dataset.word = T.year.toLowerCase(); const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text;
+  $("#year").dataset.word = T.year; $("#year").textContent = year; const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text.replaceAll("T-bane", "T-\u2060bane");   // never split at the hyphen
+ 
   const r = at(year), tot = $("#totals"); tot.replaceChildren();
   for (const m of ["tram", "suburban", "metro"]) {
     if (!r[m]) continue;
@@ -379,11 +383,11 @@ function drawPanel() {
     tot.append(el("div", { className: split ? "tot head" : "tot" }, split ? el("span") : swatch(horse || m === "suburban" ? only : m, m === "suburban"), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
     if (split) for (const c of m === "tram" ? ["horse", "ks", "kes", "kks"] : Object.keys(EDGE)) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c, m === "suburban"), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
   }
-  tot.append(el("div", { className: "tot sum" }, el("span"), el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
+  tot.append(el("div", { className: "tot sum" }, el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
   drawLoops(); drawFacts(); fillTab();
   const list = pinned(year), ol = $("#changes"), q = $("#quiet"); ol.replaceChildren(); q.replaceChildren(); q.hidden = list.length > 0; $("#changes-title").textContent = list.length ? T.changed(year) : T.unchanged(year);
   for (const e of list) {
-    const phone = narrow.matches, text = el("p", { textContent: e.text }), body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: `${VERB[e.type] || T.event} · ${fmtDate(e.date)}` }), phone ? null : text);
+    const phone = narrow.matches, text = el("p", { textContent: e.text }), body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: [VERB[e.type] || T.event, phone ? fmtDate(e.date).replace(/ ?\d{4}$/, "") : fmtDate(e.date)].filter(Boolean).join(" · ") }), phone ? null : text);
     const pin = el("span", { className: "pin " + (e.n ? e.kind || "" : "n"), textContent: e.n || "·" }), row = el(e.n || phone ? "button" : "div", { className: "ev" }, pin, body), src = e.src.length ? el("div", { className: "src" }, T.cites, ...e.src.flatMap(([n, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }), " "])) : null;
     if (phone) {   // title and date only; a tap opens the text
       const more = el("div", { className: "more", hidden: list.length > 1 }, text, e.n ? el("button", { className: "jump", textContent: T.show, onclick: () => focusEvent(e, row) }) : null, src), mark = () => row.setAttribute("aria-expanded", !more.hidden);
@@ -403,7 +407,8 @@ function drawFacts() {
 /* Turning loops come and go without an event of their own, and many are only known from maps. Say so in the year it shows. */
 function drawLoops() {
   const seen = segs.flatMap(s => X.loops[s.id] ? [[s, s.yo === year && X.loops[s.id][0]], [s, s.yc === year && X.loops[s.id][1]]] : []).filter(([, text]) => text);
-  $("#loops").replaceChildren(...seen.map(([s, text]) => el("li", {}, el("button", { title: T.show, onclick: () => { if (line) pickLine(null); setFollow(false); flyTo(fitTarget(boundsOf([s]), .3, .6)); if (narrow.matches) map.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); } }, swatch("loop"), el("span", { textContent: text })))));
+  $("#loops").replaceChildren(...seen.map(([s, all]) => { const [text, ask] = all.split("\n"); return el("li", {}, el("button", { title: T.show, onclick: () => { if (line) pickLine(null); setFollow(false); if (narrow.matches) { tab("year"); scrollTo(0, 0); } flyTo(fitTarget(boundsOf([s]), .3, .6)); } }, swatch("loop"), el("span", { textContent: text })),
+    ask ? el("p", {}, ...ask.split(/(\S+@\S+)/).map(w => w.includes("@") ? el("a", { href: "mailto:" + w, textContent: w }) : w)) : null); }));   // the address is a link, so it can’t be inside the button
 }
 /* Line list: the exact year when known, otherwise the closest earlier list, clearly labelled. */
 function drawLines() {
@@ -422,12 +427,12 @@ function drawLines() {
   if (!f.childElementCount) f.append(el("p", { className: "d", textContent: T.noLines }));
 }
 /* The company that ran each group of light rail lines, by the last year it did. */
-const RAN = { eb: [[1964, "eb"], [1973, "os"]], west: [[1974, "hkb"], [Y1, "all"]], east: [[1923, "kes"], [1970, "bb"], [1973, "os"]] };
+const RAN = { eb: [[1964, "eb"], [1973, "os"]], west: [[1974, "hkb"], [Y1, "all"]], east: [[1923, "kes"], [1943, "bb"], [1973, "os"]] };
 const carSwatch = m => { if (!RAN[m]) return swatch(m); const c = RAN[m].find(([y]) => year <= y); return c ? swatch(c[1], true) : swatch("tram"); };
 /* Vehicle types in use, grouped by the kind of line they ran on. */
 function drawCars() {
   const v = $("#view-cars"), on = N.cars.map((c, i) => ({ ...c, i })).filter(c => c.from <= year && (c.to || Y1) >= year);
-  v.replaceChildren(el("p", { className: "dev" }, el("b", { textContent: T.carsDev }), T.carsNote), el("h2", { textContent: T.carsIn(year) }));
+  v.replaceChildren(el("h2", { textContent: T.carsIn(year) }));
   N.carModes.forEach((m, g) => {
     const list = on.filter(c => c.g === g).sort((a, b) => b.from - a.from); if (!list.length) return;
     v.append(el("h3", {}, carSwatch(m), X.carGroups[g].findLast(([y]) => y <= year)[1]), el("ul", { className: "cars" }, ...list.map(c => {
@@ -441,10 +446,10 @@ function drawCars() {
 let sticky = null;
 function setFocus(ids) { if (line) ids = null; focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) { s.cls = null; for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); } }
 function focusEvent(e, row) {
+  if (narrow.matches) { tab("year"); scrollTo(0, 0); }
   if (line) { setLine(null); setFollow(wasFollowing); drawNetwork(); }
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (sticky === e) { sticky = null; setFocus(null); followNetwork(true); return; }
   sticky = e; row.classList.add("on"); setFocus(e.segs); setFollow(false); const l = e.segs.map(i => byId[i]).filter(Boolean); flyTo(l.length ? fitTarget(boundsOf(l), .24, .5) : { x: e.at[0], y: e.at[1], s: .3 });
-  if (innerWidth <= 820) map.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" });
 }
 function buildAll() {
   const v = $("#view-all"); v.append(el("p", { className: "d", textContent: T.allIntro }));
@@ -460,7 +465,8 @@ function fillTab() {
   if (open === "all") buildAll(); if (open === "about") buildAbout();
 }
 const TABS = ["year", "lines", "cars", "all", "about"];
-function tab(id) { open = id; fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); }   // these two are about all years: phones hide the map and the timeline
+function tab(id) { hideTip(); open = id; fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; }   // these two are about all years: phones hide the map and the timeline
+for (const b of $("#parts").children) b.onclick = () => { $("#app").dataset.part = b.dataset.part; for (const q of $("#parts").children) q.setAttribute("aria-pressed", q === b); };   // phones: two halves of "Linjer"
 for (const k of TABS) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + o.length) % o.length]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Two groups: what the lines are, and what happened to them. */
@@ -473,15 +479,21 @@ function drawLegend() {
 }
 
 /* ---------- timeline ---------- */
-const range = $("#range"), track = $("#track"), bars = $("#bars"); const THUMB = 16;
+const range = $("#range"), track = $("#track"), bars = $("#bars"); let THUMB = 16;
 const tx = y => THUMB / 2 + (y - Y0) / (Y1 - Y0) * (trackW - THUMB); let trackW = track.clientWidth;
 function drawBars() {
-  if (!(trackW = track.clientWidth)) return; bars.replaceChildren(); const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
+  if (!(trackW = track.clientWidth)) return; bars.replaceChildren(); if (narrow.matches) return drawLine(); THUMB = 16; const w = track.clientWidth, h = track.clientHeight, area = h - 23, base = Math.round(area * .64), up = base - 1, bw = Math.max(1.5, (w - THUMB) / (Y1 - Y0) - 1.6);
   const scale = Math.min(up / Math.max(...perYear.map(r => r.up)), (area - base - 1) / Math.max(1, ...perYear.map(r => r.down)));
   bars.append(sv("rect", { id: "cursor", x: 0, y: 0, width: 2, height: h - 20, rx: 1, style: "fill:var(--ink)" }), sv("path", { d: `M${THUMB / 2} ${base}H${w - THUMB / 2}`, style: "stroke:var(--line);stroke-width:1" }));
   for (const r of perYear) { const x = tx(r.y) - bw / 2; if (r.up) { const v = Math.max(1.5, r.up * scale); bars.append(sv("rect", { x, y: base - v - .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--open)" })); } if (r.down) { const v = Math.max(1.5, r.down * scale); bars.append(sv("rect", { x, y: base + .5, width: bw, height: v, rx: Math.min(2, bw / 2), style: "fill:var(--cut)" })); } }
   const step = w < 560 ? 25 : 10; for (let y = 1875; y <= Y1; y++) if (y === 1875 || y === Y1 || (y % step === 0 && y > 1880 + (step === 25 ? 5 : 0) && y < Y1 - (w < 1000 ? 10 : 5))) { const t = sv("text", { x: tx(y), y: h - 5, "text-anchor": y === 1875 ? "start" : y === Y1 ? "end" : "middle" }); t.textContent = y; if (y === 1875) t.setAttribute("x", 0); if (y === Y1) t.setAttribute("x", w); bars.append(t); }
   const left = track.getBoundingClientRect().left; ticks = [...bars.querySelectorAll("text")].map(t => { const q = t.getBoundingClientRect(); return [t, q.left - left, q.right - left]; }); half = $("#bubble").offsetWidth / 2;
+  moveCursor();
+}
+/* Phones are too narrow for one bar a year: a line with years, and the chosen year is the handle. */
+function drawLine() {
+  THUMB = 44; ticks = []; bars.append(sv("path", { d: `M1.5 12H${trackW - 1.5}`, style: "stroke:var(--line);stroke-width:3;stroke-linecap:round" }));   // 44: the width of the handle in style.css
+  for (const y of [1875, 1900, 1925, 1950, 1975, 2000, Y1]) { const t = sv("text", { x: tx(y), y: track.clientHeight - 2, "text-anchor": "middle" }); t.textContent = y; bars.append(t); }
   moveCursor();
 }
 let ticks = [], half = 20;   // measured once, so changing year does not make the browser lay out the page
@@ -506,9 +518,14 @@ function hoverLine(e) {
   showTip(px, py, [s.name, s.depot === 3 ? T.loop : s.depot || t.yard ? T.depot : `${t.horse ? T.horse : MODE[t.mode]}, ${s.line}`, T.opened(fmtDate(s.open)) + (s.close ? T.closed(fmtDate(s.close)) : ""), t.live && op ? T.runBy(op) + (COLOR[t.co] ? ` (${T.company[t.co][0]})` : "") : null, pause ? T.paused(fmtDate(pause[0]), pause[1] ? fmtDate(pause[1]) : T.ongoing, pause[2]) : null, s.conf === "low" ? T.unsure : null]);
 }
 
+/* Phones: a tap on a number tells what happened there. */
+function pinTip(e) {
+  const m = map.getBoundingClientRect(), px = e.clientX - m.left, py = e.clientY - m.top, near = pinSpots().map(q => [Math.hypot(q.x - px, q.y - py), q.p.e]).filter(q => q[0] < 22).sort((a, b) => a[0] - b[0])[0]; if (!near) return false;
+  const v = near[1]; showTip(px, py, [v.title, `${VERB[v.type] || T.event} · ${fmtDate(v.date)}`, v.text]); return true;
+}
 /* ---------- year changes ---------- */
 function go(y, opt = {}) {
-  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; I18N.keepYear(y); sticky = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
+  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); sticky = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
   const keep = line && lineNow(), inList = document.activeElement?.closest(".lines"); if (line && !keep) { setLine(null); setFollow(wasFollowing); } if (keep) line = keep;
   drawNetwork(); drawPanel(); if (keep) { setLine(keep); if (inList) document.querySelector('.lines [aria-pressed="true"]')?.focus({ preventScroll: true }); } drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); for (const k of ["year", "cars"]) $("#view-" + k).scrollTop = 0; placed = []; callouts.replaceChildren();
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
@@ -516,6 +533,14 @@ function go(y, opt = {}) {
 }
 let sliding = 0; range.oninput = () => { sliding ||= requestAnimationFrame(() => { sliding = 0; go(+range.value, { drag: true }); }); };   // never more than one year per frame
 addEventListener("keydown", e => { if (e.key === "Escape" && line && !e.target.closest?.("dialog")) { pickLine(null); return; } if (e.target.closest?.("input,.tabs,dialog") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
+/* Safari on iPhone zooms on a double tap even with touch-action: manipulation. Stop the second tap, but let it still press what it hits. Two fingers still zoom. */
+let tapAt = 0, tapFrom = null;
+document.addEventListener("touchstart", e => { tapFrom = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener("touchend", e => {
+  const p = e.changedTouches[0], tap = tapFrom && !e.touches.length && Math.hypot(p.clientX - tapFrom[0], p.clientY - tapFrom[1]) < 12, quick = e.timeStamp - tapAt < 500;
+  tapAt = tap ? e.timeStamp : 0; if (!tap || !quick || !e.cancelable) return;   // a swipe is not a tap
+  e.preventDefault(); e.target.closest("button,a,summary")?.click();
+}, { passive: false });
 addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
@@ -532,10 +557,10 @@ map.addEventListener("pointermove", e => {
 });
 const wholeNetwork = () => { hideTip(); setFollow(true); wasFollowing = true; followNetwork(true); };
 const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag");
-  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else hoverLine(e); }
+  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (!pinTip(e)) hoverLine(e); }
   else if (moved && !ptr.size && !follow && narrow.matches && view.s <= fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))).s * 1.05) wholeNetwork();   // phones have no buttons: zooming all the way out shows the whole network again
 };
-map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", () => { hoverAt = null; hideTip(); });
+map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; hoverAt = null; hideTip(); });   // a finger leaves as soon as it is lifted: the box it opened stays until the next touch
 $("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = wholeNetwork; $("#notes").onclick = () => showNotes(!notes, true);
 
 /* ---------- start ---------- */
@@ -543,8 +568,12 @@ new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (
 new ResizeObserver(drawBars).observe(track);
 try { fold(localStorage.getItem("folded") === "1"); showNotes(localStorage.getItem("notes") !== "0"); } catch { fold(false); showNotes(true); }
 readColors(); W = map.clientWidth; H = map.clientHeight;
-const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); if (narrow.matches) $("#key").append($("#barkey")); else $("#time").prepend($("#barkey")); $("#more").open = !narrow.matches; };   // on phones the legend and the figures are folded away
-narrow.addEventListener("change", () => { arrange(); drawPanel(); layoutCallouts(); }); arrange();
+const arrange = () => { (narrow.matches ? $("#key") : map).append($("#legend")); // on phones the legend is folded away
+  /* On phones "Året" is only the map and the timeline: figures and legend go to "Linjer", the changes of the year to "Endringer". */
+  if (narrow.matches) { $("#view-lines").before($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
+  else $(".top").append($(".lang")), $("#view-year").append(...["totals", "changes-title", "changes", "quiet", "loops", "more", "key"].map(k => $("#" + k)));
+};
+narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 loadBackground();
 (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) { for (const [, b] of BLOCKS) wantBlocks(b); for (const f of ["roads", "streets"]) need(f).catch(() => {}); } }, { timeout: 6000 });   // the other periods, once the page is ready

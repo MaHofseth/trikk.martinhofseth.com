@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Oslo på skinner 1875–2026</title>
+<title>Oslos spor 1875–2026</title>
 <meta name="description" content="Oslos trikke- og T-banenett år for år på ett kart, fra den første hestetrikken i 1875 til i dag.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://trikk.martinhofseth.com/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="nb_NO">
 <meta property="og:locale:alternate" content="en_GB">
-<meta property="og:title" content="Oslo på skinner 1875–2026">
+<meta property="og:title" content="Oslos spor 1875–2026">
 <meta property="og:description" content="Oslos trikke- og T-banenett år for år på ett kart, fra den første hestetrikken i 1875 til i dag.">
 <meta property="og:url" content="https://trikk.martinhofseth.com/">
 <meta property="og:image" content="https://trikk.martinhofseth.com/preview.jpg">
@@ -19,16 +19,16 @@
 <meta property="og:image:alt" content="Kart over Oslo i 1966, da de første T-banelinjene åpnet og trikkelinjer ble lagt ned">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6ddd'/%3E%3Cpath d='M7 23 14 9l5 9 6-9' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=02584bcd">
-<script src="js/i18n.js?v=02584bcd"></script>
+<link rel="stylesheet" href="css/style.css?v=9cf99eee">
+<script src="js/i18n.js?v=9cf99eee"></script>
 </head>
 <body>
-<div id="app">
+<div id="app" data-tab="year" data-part="modes">
   <aside id="panel" aria-label="Om året" data-label="details">
     <button id="fold" aria-expanded="true" aria-controls="panel"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M8 3.5v13"/></svg></button>
     <header>
       <div class="top">
-        <h1 data-t="title">Oslo på skinner</h1>
+        <h1 data-t="title">Oslos spor</h1>
         <nav class="lang" aria-label="Språk" data-label="language"><a href="?lang=no" lang="nb" hreflang="nb" aria-current="true">Norsk</a><a href="?lang=en" lang="en" hreflang="en">English</a></nav>
       </div>
       <nav class="tabs" role="tablist" aria-label="Visning" data-label="views">
@@ -52,6 +52,7 @@
       <details id="more" open><summary data-t="more">Reiser</summary><div id="facts"></div></details>
       <details id="key"><summary data-t="key">Tegnforklaring</summary></details>
     </section>
+    <div id="parts" role="group" data-label="tabLines" aria-label="Linjer"><button data-part="modes" aria-pressed="true" data-t="partModes">Transportmidler</button><button data-part="lines" aria-pressed="false" data-t="tabLines">Linjer</button></div>
     <section id="view-lines" role="tabpanel" aria-labelledby="tab-lines" hidden></section>
     <section id="view-cars" role="tabpanel" aria-labelledby="tab-cars" hidden></section>
     <section id="view-all" role="tabpanel" aria-labelledby="tab-all" hidden></section>
@@ -72,6 +73,11 @@
       <button id="fit" title="Vis hele nettet" aria-label="Vis hele nettet på kartet" data-title="fit" data-label="fitLong" aria-pressed="true"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <button id="notes" title="Vis eller skjul tall og tekstbokser" aria-label="Tall og tekstbokser på kartet" data-title="notes" data-label="notesLong" aria-pressed="true"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 3.5h14v10H9.5L6 17v-3.5H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6.5 7h7M6.5 10h4.5" stroke="currentColor" stroke-width="1.6"/></svg></button>
     </div>
+    <div id="step">
+      <button id="prev" title="Forrige år" aria-label="Forrige år" data-title="prevYear" data-label="prevYear"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M16.5 10H4M9.5 4.5L4 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="next" title="Neste år" aria-label="Neste år" data-title="nextYear" data-label="nextYear"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M3.5 10H16M10.5 4.5L16 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <button id="down" title="Vis mer" aria-label="Vis mer" data-title="more2" data-label="more2"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3.5v12.5M4.5 10.5L10 16l5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div id="picked" aria-live="polite"></div>
     <div id="legend"></div>
     <div id="tip" role="status" hidden></div>
@@ -79,7 +85,7 @@
   </main>
 
   <footer id="time" aria-label="Tidslinje" data-label="timeline">
-    <div id="barkey"><b data-t="timeline">Tidslinje</b><span data-t="barUp">Åpnet spor</span><span data-t="barDown">Stengt spor</span></div>
+    <div id="barkey"><span data-t="barUp">Åpnet spor</span><span data-t="barDown">Stengt spor</span></div>
     <div id="track">
       <svg id="bars" aria-hidden="true"></svg>
       <input id="range" type="range" min="1875" max="2026" step="1" value="1875" aria-label="År" data-label="year">
@@ -89,7 +95,7 @@
   </footer>
 </div>
 <script>I18N.apply()</script>
-<script src="js/network.js?v=02584bcd"></script>
+<script src="js/network.js?v=9cf99eee"></script>
 <script>I18N.load()</script>
 </body>
 </html>

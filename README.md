@@ -1,4 +1,4 @@
-# Oslo on rails / Oslo på skinner
+# Oslos spor
 
 A map of Oslo's tram and metro network for every year from 1875 to 2026: <https://trikk.martinhofseth.com>
 

@@ -2,17 +2,17 @@
   color-scheme:light dark;
   --land:#f1f3f0; --block:#e3ddd2; --water:#c2d7e2; --wood:#dfe8dc; --park:#d3e2cc; --road:#d0d3cf; --road2:#bdc3c1; --rail:#a9b1b2; --place:#5d6b72;
   --panel:#ffffff; --ink:#15222b; --ink2:#50606a; --line:#d8dedf; --hover:#eef2f3; --accent:#15222b; --link:#1c6ddd;
-  --horse:#6b3a1a; --ks:#5a8500; --kks:#a8143c; --tram:#1c6ddd; --suburban:#b87400; --metro:#cf2447; --open:#00875a; --close:#7a4fc0; --cut:#d5301f; --ghost:#8b979d;
+  --horse:#6b3a1a; --ks:#5a8500; --kks:#a8143c; --tram:#1c6ddd; --suburban:#f5b800; --hkb:#754a00; --eb:#111a20; --ak:#4a9a2a; --bb:#00828e; --metro:#cf2447; --open:#00875a; --close:#ea4616; --close-ink:#c0380c; --cut:var(--close); --ghost:#8b979d;
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
   --txt:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
 }
 /* Dark mode is for the panel, the timeline and the boxes on the map. The map itself stays light, so its colours (the first line above) are not repeated here. */
 @media (prefers-color-scheme:dark){:root{
   --panel:#11161a; --ink:#e9eff2; --ink2:#a3b1b9; --line:#2b353b; --hover:#1d252a; --accent:#e9eff2; --link:#4a93f5;
-  --horse:#9a5a2e; --kks:#c4284e; --open:#1fa574; --close:#9a78e0; --cut:#f0594a;   /* the line colours are shared by the map and the legend, so they must work on both light and dark */
+  --horse:#9a5a2e; --kks:#c4284e; --open:#1fa574; --close:#f4582b; --close-ink:#ff8560;   /* the line colours are shared by the map and the legend, so they must work on both light and dark */
 }
 #net,#over,#credit,#tip{--panel:#ffffff; --ink:#15222b; --ink2:#50606a}
-#net,#over,.pin{--open:#00875a; --close:#7a4fc0}   /* same circles in the list as on the map */
+#net,#over,.pin{--open:#00875a; --close:#ea4616}   /* same circles in the list as on the map */
 .pin:not(.n),.num.joint{--ink2:#50606a}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -26,31 +26,33 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #panel header{padding:18px 22px 0;border-bottom:1px solid var(--line)}
 h1{font-size:17px;font-weight:700;margin:0}
 .wait body{visibility:hidden}
-.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.top{padding-right:34px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
 .lang{display:flex;gap:12px;font-size:13px} .lang a{color:var(--ink2);text-underline-offset:3px} .lang a[aria-current]{color:var(--ink);font-weight:600;text-decoration:none}
-.tabs{display:flex;gap:18px}
-.tabs button{padding:6px 0 9px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.tabs small{margin-left:3px;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:600;line-height:1;vertical-align:2px;background:var(--hover);color:var(--ink2)}
+.tabs button{padding:6px 0 9px;white-space:nowrap;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--ink)}
 #panel section{overflow-y:auto;padding:14px 22px 28px;min-height:0;flex:1}
-.yearhead{display:grid;grid-template-columns:var(--yearcol,138px) 1fr;gap:12px;align-items:start;min-height:112px}   /* room for the longest period text, so nothing below moves between years */
+#view-year,#view-lines,#view-cars{padding-top:0!important}
+.reading:not(.folded) .yearhead{display:none!important}   /* these two tabs are about all years */
+.yearhead{flex:none;padding:14px 22px 0;display:grid;grid-template-columns:var(--yearcol,138px) 1fr;gap:12px;align-items:start;min-height:112px}   /* room for the longest period text, so nothing below moves between years */
 #year{font:700 80px/.86 var(--num);letter-spacing:-.01em;font-variant-numeric:tabular-nums;padding-top:10px;white-space:nowrap}
 #year::before{content:attr(data-word);margin-right:5px;font:400 14px/1 var(--txt);letter-spacing:0;color:var(--ink2)}
 :lang(en)>body .yearhead{--yearcol:148px} :lang(en)>body #year::before{font-size:13px;margin-right:4px}   /* "year" is a longer word than "år" */
 #pop{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;font-size:14px;line-height:20px;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:4px} #pop[hidden]{display:none} #pop b{font-weight:600} #pop span{font-size:13px;color:var(--ink2)} #pop small{white-space:nowrap;font-size:12px;line-height:14px;margin-bottom:-10px;color:var(--ink2)}
-#fold{position:absolute;right:14px;top:49px;width:34px;height:34px;display:grid;place-items:center;border-radius:7px;color:var(--ink2)} #fold:hover{background:var(--hover);color:var(--ink)} #fold svg{fill:none;stroke:currentColor;stroke-width:1.7}
+#fold{position:absolute;right:14px;top:13px;width:34px;height:34px;display:grid;place-items:center;border-radius:7px;color:var(--ink2)} #fold:hover{background:var(--hover);color:var(--ink)} #fold svg{fill:none;stroke:currentColor;stroke-width:1.7}
 @media (min-width:821px){
   .folded#app{grid-template-columns:minmax(0,1fr)}
   .folded #panel{position:absolute;left:14px;top:14px;z-index:3;flex-direction:row-reverse;align-items:flex-start;border:0;border-radius:8px;box-shadow:0 1px 5px rgb(10 25 35/.22)}
-  .folded #panel>*,.folded #view-year>*{display:none}
+  .folded #panel>*{display:none}
   .folded #panel>#fold{display:grid;position:static;margin:8px 8px 0 0}
-  .folded #panel #view-year{display:block;overflow:visible;padding:6px 8px 10px 14px}
-  .folded #view-year>.yearhead{display:block;min-height:0} .folded .era{display:none} .folded #pop{flex-wrap:nowrap} .folded #pop small{margin:0}
+  .folded #panel>.yearhead{display:block;min-height:0;padding:14px 8px 10px 14px} .folded .era{display:none} .folded #pop{flex-wrap:nowrap} .folded #pop small{margin:0}
 }
 .era{padding-top:8px;margin-bottom:-8px;font-size:13px;line-height:1.4;color:var(--ink2)}
 .era strong{display:block;color:var(--ink);font-size:14px}
 /* Cut the empty space above and below the letters, so the heading starts level with the top of the digits in any font. */
 @supports (text-box:trim-both cap alphabetic){
-  #year{text-box:trim-both cap alphabetic;padding-top:0} #era-name{text-box:trim-start cap alphabetic} .era{padding-top:0;margin-bottom:0} .yearhead{padding-top:8px;min-height:116px} #pop{margin-top:12px} #pop small{margin:0}
+  #year{text-box:trim-both cap alphabetic;padding-top:0} #era-name{text-box:trim-start cap alphabetic} .era{padding-top:0;margin-bottom:0} .yearhead{padding-top:22px;min-height:130px} #pop{margin-top:12px} #pop small{margin:0}
 }
 #totals{margin:12px 0 4px;display:grid;gap:2px}
 @media (min-width:821px){#key,#more>summary{display:none}}
@@ -70,13 +72,20 @@ button.ev:hover,.ev.on{background:var(--hover)}
 .ev .d{color:var(--ink2);font-size:13px}
 .ev p{margin:3px 0 0;font-size:14px;line-height:1.5}
 .src{padding:0 8px 11px 36px;font-size:12.5px;color:var(--ink2)}
-.src a{color:inherit;margin-right:5px}
+.cars .src{padding:0} .src a{color:inherit;margin-right:5px}
 a{color:var(--link)}
 .d{color:var(--ink2);font-size:13px;margin:0 0 6px}
 .fact{display:flex;justify-content:space-between;font-size:14px;padding:3px 0} .fact b{font-weight:600;font-variant-numeric:tabular-nums}
-.lines{list-style:none;margin:4px 0 0;padding:0} .lines li{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35} .lines li:first-child{border-top:0}
-.lines small{display:block;color:var(--ink2);font-size:12.5px} .num{height:20px;min-width:30px;padding:0 4px;border-radius:4px;display:grid;place-items:center;font:700 12px/1 var(--txt);color:#fff;justify-self:start}
-.num.tram{background:var(--tram)} .num.horse{background:var(--horse)} .num.ks{background:var(--ks)} .num.kes{background:var(--tram)} .num.joint{background:var(--ink2)} .num.suburban{background:var(--suburban)} .num.metro{background:var(--metro)}
+#loops{list-style:none;margin:0;padding:0} #loops li{border-top:1px solid var(--line)} #loops button{display:grid;grid-template-columns:26px 1fr;gap:10px;width:100%;padding:10px 0;text-align:left;font-size:13.5px;line-height:1.45;border-radius:6px} #loops button:hover{background:var(--hover)} #loops svg{width:26px;margin-top:4px}
+#view-lines h2:first-child{margin-top:4px}
+.dev{margin:4px 0 0;padding:9px 12px;border-radius:7px;background:var(--hover);font-size:13px;line-height:1.45;color:var(--ink2)} .dev b{display:block;color:var(--ink)}
+#view-cars h3{display:flex;align-items:center;gap:10px;margin:18px 0 6px;font-size:14px;line-height:1.3} #view-cars h3 svg{flex:none}
+.cars{list-style:none;margin:0;padding:0} .cars li{padding:9px 0;border-top:1px solid var(--line)} .cars p{margin:2px 0 3px;font-size:14px;line-height:1.45}
+.pic{margin:2px 0 6px;color:var(--ink2)} .pic svg{display:block;max-width:100%;height:auto}
+.car{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;font-size:14px} .car span{color:var(--ink2);font-variant-numeric:tabular-nums} .car em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:600} .car .o{color:var(--open)} .car .c{color:var(--close-ink)}
+.lines{list-style:none;margin:4px 0 0;padding:0} .lines li>*{display:grid;grid-template-columns:34px 1fr;gap:10px;width:100%;padding:5px 0;text-align:left;border-radius:6px} .lines button:hover,.lines button[aria-pressed=true]{background:var(--hover)} .lines button[aria-pressed=true]{font-weight:600} .lines button[aria-pressed=true] small{font-weight:400} .lines li{border-top:1px solid var(--line);font-size:14px;line-height:1.35} .lines li:first-child{border-top:0}
+.lines small[hidden]{display:none!important} .lines small{display:block;color:var(--ink2);font-size:12.5px} .num{height:20px;min-width:30px;padding:0 4px;border-radius:4px;display:grid;place-items:center;font:700 12px/1 var(--txt);color:#fff;justify-self:start}
+.num.tram{background:var(--tram)} .num.horse{background:var(--horse)} .num.ks{background:var(--ks)} .num.kes{background:var(--tram)} .num.joint{background:var(--ink2)} .num.suburban{background:var(--suburban);color:#1d1600} .num.metro{background:var(--metro)}
 #quiet{color:var(--ink2);padding:6px 0}
 #quiet p{margin:0 0 10px}
 #quiet button,.jump{border:1px solid var(--line);border-radius:6px;padding:6px 11px;color:var(--ink);margin:0 6px 6px 0}
@@ -85,7 +94,7 @@ a{color:var(--link)}
 #view-all h3 button{padding:0} #view-all h3 button:hover{text-decoration:underline}
 #view-all ul{list-style:none;margin:0;padding:0}
 #view-all li{display:grid;grid-template-columns:78px 1fr;gap:8px;font-size:14px;padding:3px 0}
-.k{font-size:12.5px;color:var(--ink2)} .k.o{color:var(--open);font-weight:600} .k.c{color:var(--close);font-weight:600}
+.k{font-size:12.5px;color:var(--ink2)} .k.o{color:var(--open);font-weight:600} .k.c{color:var(--close-ink);font-weight:600}
 #view-about{font-size:14.5px} #view-about h2:first-child{margin-top:4px}
 #view-about table{border-collapse:collapse;width:100%;font-size:13px} #view-about td,#view-about th{border-top:1px solid var(--line);padding:5px 6px 5px 0;text-align:left;vertical-align:top}
 #view-about li{margin:4px 0}
@@ -103,12 +112,14 @@ a{color:var(--link)}
 .seg{display:none}
 .seg.live{display:inline}
 .seg.tram{--w:3.4px} .seg.tram .main{stroke:var(--tram)}
-.seg.ks .main,.seg.eb .main{stroke:var(--ks)} .seg.kks .main{stroke:var(--kks)}
-.seg.suburban{--w:4.8px} .seg.suburban .main{stroke:var(--suburban)}
-.seg.suburban .core{display:inline;stroke:var(--land);stroke-width:calc(5px*var(--k));stroke-linecap:butt!important;stroke-dasharray:calc(1.6px*var(--k)) calc(7px*var(--k))}
+.seg.ks .main{stroke:var(--ks)} .seg.kks .main{stroke:var(--kks)}
+.seg.suburban{--w:6.2px} .seg.hkb .main{stroke:var(--hkb)} .seg.eb .main{stroke:var(--eb)} .seg.bb .main{stroke:var(--bb)} .seg.suburban.kes .main{stroke:var(--tram)} .seg.all .main{stroke:var(--suburban);stroke-width:calc((var(--w) - 1.2px)*var(--k))} .seg.ak .main{stroke:var(--ak)} .seg.os .main{stroke:var(--tram)}   /* yellow is light rail, the edge is the company */
+.seg.suburban .core{display:inline;stroke:var(--suburban);stroke-width:calc((var(--w) - 3px)*var(--k))}
 .seg.metro{--w:6px} .seg.metro .main{stroke:var(--metro)}
 .seg.metro .core{display:inline;stroke:var(--land);stroke-width:calc(1.5px*var(--k))}
 .seg.live.depot{--w:1.8px} .seg.live.depot .core{display:none}
+.seg.live.loop{--w:2.3px} .seg.live.loop .core{display:none}
+.seg.suburban.depot .main,.seg.suburban.loop .main{stroke:var(--suburban)}   /* too thin for an edge */
 .seg.horse .main{stroke:var(--horse);stroke-dasharray:calc(7px*var(--k)) calc(5px*var(--k))}
 .seg.susp .main{opacity:.45;stroke-dasharray:calc(2px*var(--k)) calc(6px*var(--k))} .seg.susp .core{display:none}
 .seg.ghost{display:inline} .seg.ghost .main{stroke:var(--ghost);opacity:.6;stroke-width:calc(1.4px*var(--k));stroke-dasharray:calc(.1px*var(--k)) calc(4px*var(--k))}
@@ -122,12 +133,18 @@ a{color:var(--link)}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .hi{stroke:var(--ink);opacity:0;stroke-width:calc(15px*var(--k))} .seg.focus .hi{opacity:.22}
 #net.focus .seg:not(.focus) .main,#net.focus .seg:not(.focus) .core{opacity:.25}
+/* one line picked: everything else steps back */
+#net.line>g>g:not(#route) .main,#net.line>g>g:not(#route) .core{opacity:.2} #net.line>g>g:not(#route) .halo{opacity:0;animation:none}
+#route .seg.tram{--w:5px} #route .seg.suburban{--w:6.8px} #route .seg.metro{--w:7px}
+#picked{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:2;max-width:calc(100% - 130px)} #picked:empty{display:none}
+#picked button{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:600;line-height:1.3;text-align:left;box-shadow:0 1px 5px rgb(10 25 35/.22)} #picked button:hover{background:var(--hover)} #picked .x{font-size:20px;line-height:1;color:var(--ink2);font-weight:400}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #over text{font:600 12.5px var(--txt);fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:3.5px;stroke-linejoin:round}
 .call{position:absolute;left:0;top:0;max-width:210px;padding:6px 10px 7px;background:var(--panel);border-radius:7px;font-size:13px;line-height:1.3;box-shadow:0 1px 2px rgb(10 25 35/.18),0 6px 18px rgb(10 25 35/.14);border:1.5px solid var(--ink2)}
-.call b{display:block;font-size:12px} .call.o{border-color:var(--open)} .call.o b{color:var(--open)} .call.c{border-color:var(--close)} .call.c b{color:var(--close)}
-#mapctl{position:absolute;right:14px;top:14px;display:grid;background:var(--panel);border-radius:8px;box-shadow:0 1px 5px rgb(10 25 35/.22);overflow:hidden}
-#mapctl button{width:36px;height:36px;font-size:19px;display:grid;place-items:center} #mapctl button+button{border-top:1px solid var(--line)}
-#mapctl button:hover{background:var(--hover)} #fit[aria-pressed=true]{color:var(--link)}
+.call b{display:block;font-size:12px} .call.o{border-color:var(--open)} .call.o b{color:var(--open)} .call.c{border-color:var(--close)} .call.c b{color:var(--close-ink)}
+#mapctl{position:absolute;right:14px;top:14px;display:grid;grid-template-columns:36px 36px;gap:1px;background:var(--line);border-radius:8px;box-shadow:0 1px 5px rgb(10 25 35/.22);overflow:hidden}
+#mapctl button{width:36px;height:36px;font-size:19px;display:grid;place-items:center;background:var(--panel)}
+#mapctl button:hover{background:var(--hover)} #fit[aria-pressed=true],#notes[aria-pressed=true]{color:var(--link)}
 #legend{position:absolute;left:14px;bottom:14px;background:var(--panel);border-radius:8px;box-shadow:0 1px 5px rgb(10 25 35/.22);padding:12px 16px 12px 14px;font-size:13px;line-height:18px;display:grid;gap:12px}
 #legend .grp{display:grid;gap:6px} #legend .row{display:grid;grid-template-columns:34px auto;column-gap:10px} #legend svg{margin-top:3px}   /* the line sample sits by the first line of text */
 #legend small{display:block;max-width:190px;font-size:11px;line-height:14px;color:var(--ink2)}
@@ -160,8 +177,10 @@ a{color:var(--link)}
   /* svh: the height stays put while the browser's address bar slides in and out */
   #map{order:1;flex:none;height:min(46svh,78vw);border-top:1px solid var(--line);touch-action:pan-y} #map.free{touch-action:none}   /* a swipe scrolls the page until the reader has zoomed in */
   #time{order:2;position:sticky;top:0;z-index:4;padding:8px 14px 6px}
+  #picked{top:8px;max-width:calc(100% - 16px);width:max-content} .lines button{padding-block:9px}
   #fold,#mapctl,#bg{display:none} #credit{left:8px;font-size:10px}
-  #panel section{order:4;overflow:visible} #view-year>:not(.yearhead){order:4;margin-inline:22px}
+  #panel section{order:4;overflow:visible} #view-year>*{order:4;margin-inline:22px}
+  .top{padding-right:0}
   .reading #map,.reading #time{display:none}
   /* kilometres double as the legend */
   #totals{margin-block:14px 0;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 16px} .tot,.tot.part{grid-template-columns:22px 1fr auto;gap:6px;font-size:13px;white-space:nowrap;padding:2px 0;color:var(--ink)} .tot svg{width:22px} .tot.head,.tot.sum{display:none}
@@ -173,6 +192,6 @@ a{color:var(--link)}
   #legend{position:static;box-shadow:none;padding:2px 0 12px} #barkey{gap:6px;padding:0 0 16px;font-size:13px;color:var(--ink)} #barkey b{display:block;font-weight:600} #barkey span{gap:10px} #barkey span::before{margin:0 12px 0 13px}
 }
 @media (max-width:389px){#totals{column-gap:12px} .tot,.tot.part{grid-template-columns:18px 1fr auto;gap:5px;font-size:12.5px} .tot svg{width:18px}}
-@media (max-width:374px){#panel header,.yearhead{padding-inline:16px} #view-year>:not(.yearhead){margin-inline:16px} .yearhead{--yearcol:122px} :lang(en)>body .yearhead{--yearcol:132px} #year{font-size:68px} #pop{font-size:12.5px;column-gap:3px} #pop span{font-size:12px} .era{font-size:12px} .era strong{font-size:13px}}
+@media (max-width:374px){#panel header,.yearhead{padding-inline:16px} #view-year>*{margin-inline:16px} .tabs{gap:6px;font-size:13px} .yearhead{--yearcol:122px} :lang(en)>body .yearhead{--yearcol:132px} #year{font-size:68px} #pop{font-size:12.5px;column-gap:3px} #pop span{font-size:12px} .era{font-size:12px} .era strong{font-size:13px}}
 @media (max-width:340px){.yearhead{min-height:144px}}
 @media (prefers-reduced-motion:reduce){.seg.new .halo.go{animation:none}}

@@ -256,7 +256,7 @@ function fold(on, save) {
 }
 $("#fold").onclick = () => fold(!folded(), true);
 function drawPanel() {
-  $("#year").textContent = year; const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text;
+  $("#year").textContent = year; $("#year").dataset.word = T.year.toLowerCase(); const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text;
   const r = at(year), tot = $("#totals"); tot.replaceChildren();
   const co = companies(year), split = Object.keys(co).length > 1;
   for (const m of ["tram", "suburban", "metro"]) {

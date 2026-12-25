@@ -6,7 +6,7 @@ const STR = {
 en: {
   locale: "en-GB", sources: "sources.html",
   title: "Oslo on rails", pageTitle: "Oslo on rails, 1875–2026",
-  tabYear: "Year", tabLines: "Lines", tabCars: "Vehicles", tabAll: "Changes", tabAbout: "About", beta: "beta",
+  tabYear: "Year", tabLines: "Lines", tabCars: "Vehicles", tabAll: "Changes", tabAbout: "About",
   details: "Year details", views: "Panel view", map: "Map of Oslo's tram and metro tracks", language: "Language",
   zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Fit the network", fitLong: "Fit the network to the map", notes: "Show or hide numbers and text boxes", notesLong: "Numbers and text boxes on the map",
   timeline: "Timeline", barUp: "Track opened", barDown: "Track closed", year: "Year",
@@ -30,7 +30,7 @@ en: {
 nb: {
   locale: "nb-NO", sources: "kilder.html",
   title: "Oslo på skinner", pageTitle: "Oslo på skinner 1875–2026",
-  tabYear: "Året", tabLines: "Linjer", tabCars: "Vogntyper", tabAll: "Endringer", tabAbout: "Om", beta: "beta",
+  tabYear: "Året", tabLines: "Linjer", tabCars: "Vogntyper", tabAll: "Endringer", tabAbout: "Om",
   details: "Om året", views: "Visning", map: "Kart over trikke- og T-banespor i Oslo", language: "Språk",
   zoomIn: "Zoom inn", zoomOut: "Zoom ut", fit: "Vis hele nettet", fitLong: "Vis hele nettet på kartet", notes: "Vis eller skjul tall og tekstbokser", notesLong: "Tall og tekstbokser på kartet",
   timeline: "Tidslinje", barUp: "Åpnet spor", barDown: "Stengt spor", year: "År",

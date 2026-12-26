@@ -465,8 +465,8 @@ function drawRoute() {
 /* ---------- the lines in their own colours ---------- */
 /* In the tab with the lines the map is like the official ones: each line in its own colour, side by side where they share a track. Metro lines are thicker, and without the white stripe, which would make the colours pale. N.colours has the colours by period, and N.strands which lines ran and how far each lies to the right of its track, in half strands of metro and half strands of tram (tools/strands.py). Before the first map with colours, and in the other tabs, nothing of this shows. */
 const coloursOf = m => N.colours[m === "metro" ? "metro" : "tram"].findLast(q => q[0] <= year)?.[1], dressed = m => open === "lines" && !!coloursOf(m);
-const hues = c => `--a:${c[0]};--b:${c[1]};--ta:${c[2]};--tb:${c[3]}`;
-const badge = (n, m, plain) => { const c = coloursOf(m)?.[n]; return el("span", { className: "num " + (c ? "own" : plain), style: c ? hues(c) : "", textContent: n || "·" }); };
+const hues = c => `--a:${c[0]};--b:${c[1]}`, badgeHues = c => `--a:${c[2]};--b:${c[3]};--ta:${c[4]};--tb:${c[5]}`;   // the line on the map, and its badge: [light, dark] and the number on it (badge() in tools/strands.py)
+const badge = (n, m, plain) => { const c = coloursOf(m)?.[n]; return el("span", { className: "num " + (c ? "own" : plain), style: c ? badgeHues(c) : "", textContent: n || "·" }); };
 const strandsM = sv("g", { class: "strands" }), strandsT = sv("g", { class: "strands" }); metroCores.after(strandsM); street.after(strandsT);
 const chosen = sv("g", { class: "strands" }); world.append(chosen);   // the chosen line, above everything else
 let worn = null, wornKey = "", wornAt = 0, wearTime = 0, full = new Set();   // worn: the lines drawn now. full: stretches that a line covers from end to end

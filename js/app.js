@@ -123,9 +123,14 @@ const REST = 90, HOLD = 1500; let turned = -1e4, turnedTo = null;   // when the 
 function noteMap() { const m = scanOf(year); if (m === turnedTo) return; if (turnedTo) { turned = performance.now(); setTimeout(repaint, REST + 10); setTimeout(repaint, HOLD + 10); } turnedTo = m; }
 const sheet = name => { const q = sheets[name]; if (q?.ok) { q.used = performance.now(); return q; } if (!q?.src && performance.now() - turned >= REST) fetchSheet(name); return null; };
 const mapOnItsWay = () => fadeAt(view.s) > 0 && performance.now() - turned < HOLD && [...westOf(), ...layersOf(scanOf(year))].some(l => !sheets[l[1]]?.ok && !sheets[l[1]]?.bad) || fadeAt(view.s) > 0 && performance.now() - turned < HOLD && sharpOnItsWay();
+/* What may be needed later is fetched once the map on screen is finished, so it never stands in the way. */
+const finished = () => [...westOf(), ...layersOf(scanOf(year))].every(l => sheets[l[1]]?.ok || sheets[l[1]]?.bad) && !sharpOnItsWay();
+const later = f => { if (finished()) (window.requestIdleCallback || setTimeout)(f); else setTimeout(later, 250, f); }; let soon = false;
+/* The last year before the maps on screen came and the first year with other ones, and the maps of a year. */
+const turns = () => { const all = [...SCANS, ...WEST].map(m => m[0]).sort((a, b) => a - b); return [all.findLast(y => y <= year) - 1, all.find(y => y > year)]; }, mapsOf = y => y >= Y0 && y <= Y1 ? [westAt(y), ...layersOf(scanOf(y))].filter(m => m?.[1]).map(m => m[1]) : [];
 function fetchNeighbours() {
-  if (slow || narrow.matches || navigator.connection?.saveData || !readyLayers().length) return;
-  const i = SCANS.indexOf(scanOf(year)); (window.requestIdleCallback || setTimeout)(() => { for (const m of [SCANS[i + 1], SCANS[i - 1]]) if (m) for (const l of layersOf(m)) fetchSheet(l[1]); });
+  if (soon || slow || narrow.matches || navigator.connection?.saveData || !readyLayers().length) return;
+  soon = true; later(() => { soon = false; for (const n of turns().flatMap(mapsOf)) fetchSheet(n); });
 }
 /* A pixel in a sheet is always a mix of a few printed colours: land, water, block or wood, with ink on top. How dark, how blue or yellow and how green it is says how much there is of each, and the same mix of the dark colours goes in a table. So land, water, blocks and woods become exactly the colours of the drawn map around the sheet. Faint ink (hatching, stains, noise from the compression) fades out, as it is much more visible on a dark ground. */
 const PRINT = { land: "#f5f5f0", water: "#a9cde1", block: "#e4d5bb", wood: "#d5e5cb", print: "#849197" };   // must be the same as in tools/background/stronger.py
@@ -179,9 +184,9 @@ const mapOut = s => noFade ? 0 : farOut(s), sharp = () => year < 1985 || tint &&
 function baseKey(p) { const m = fadeAt(p.z) > 0 ? [...readyWest(p), ...readyLayers()].map(l => l[1]).join() + sharpKey(p) : ""; return [W, H, noFade, tint, dprNow(), farOut(p.z) > 0 || tint ? [townAt(), year >= 1970 && year < 1985 ? year : ""].join() : "", !!P.sea, !!P.seaO, blocksAt(year) && blocks[blocksAt(year)] ? blocksAt(year) : "", m, year < 1970 ? EARLY ? early().map(r => r.y).join() : "" : roadYears.findLast(y => y <= year) + (ROADS.major ? "r" : "") + (closeUp(p.z, p) ? ROADS.street ? "s" : "n" : ""), ...["rail","railO","sea","limits","garden"].map(k => (H0[k] || []).map((r, i) => (k === "sea" ? year < r.a : r.a <= year && (r.b === null || year < r.b)) ? i : "").join())].join("|"); }
 const covers = (p, v) => { const e = EDGE_PX(), hw = (W / 2 + e + 1) / p.s, hh = (H / 2 + e + 1) / p.s; return Math.abs(v.x - p.x) + W / 2 / v.s <= hw && Math.abs(v.y - p.y) + H / 2 / v.s <= hh; };
 function placeBase(moving) {
-  noteMap(); wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); wantEarly(); wantTown(); const fresh = pic && pic.key === baseKey(pic);
+  noteMap(); if (!(tint && fadeAt(view.s) > 0)) wantBlocks(blocksAt(year)); wantRoads(view.s); wantOutside(view.s); wantEarly(); wantTown(); const fresh = pic && pic.key === baseKey(pic);
   const keep = !fresh && pic && pic.W === W && pic.H === H && covers(pic, view) && mapOnItsWay();
-  if (!moving) wantSharp();
+  if (!moving || (aim || pic?.s === view.s) && performance.now() - asked > 100) wantSharp();
   if (keep) { readyLayers(); readyWest(view); }   // asks for the map
   else if (!fresh || !covers(pic, view) || (moving ? view.s / pic.s > 2.5 || !aim && !slow && Math.abs(fadeAt(view.s) - fadeAt(pic.z)) > .12 : pic.s !== view.s)) {
     const v = !moving ? view : aim && covers(aim, view) ? aim : pic && view.s < pic.s ? { x: view.x, y: view.y, s: view.s / 1.5 } : view;   // zooming out: draw more than is needed now, and sharpen it at rest
@@ -230,7 +235,10 @@ function drawBase(v) {
    SHARP, written by tools/background/sharp/pack.py: [metres per pixel, what the squares hold, for each level its rows of squares: 0 = none, 1 = the sheet ends in it, 2 = whole, the steps of js/town.js in its ground.webp] */
 const SHARP = {"1881":[0.75,"bwsi",[["00000000001100000","00000000001100000","00000000001110000","00000000011110000","00000000111110000","00000000112210000","00000111122210000","00011122222210000","01112222222211000","01222222222221100","11222222222221110","11112222222222110","00111122222222110","00001111222221100","00000001111111100","00000000011100000","00000000000000000"],["000001000","000011100","000011100","011112100","112222110","112222110","011122110","000111110","000000000"],["00110","11110","12210","11110","00000"],["110","110","000"],["10","00"]],[0,1890]],"1882w":[2.0,"bwi",[["111111111","122222221","122222221","122222221","122222221","122222221","122222221","122222221","122222221","111111111"],["11111","12221","12221","12221","11111"],["111","121","111"],["11","11"]],[1912,1921]],"1886":[0.75,"obwsi",[["000000000011000","000000000111000","000000000111000","000000000121000","000000111121000","000001111221100","000111222221100","000112222222100","011122222222100","112222222222100","111222222222110","011122222222211","000111222222211","000001112222211","000000011111110","000000000000000","000000000000000"],["00001100","00001100","00111110","01122110","11222210","11222211","01112211","00011110","00000000"],["0010","1111","1221","1111","0000"],["11","11","00"],["1","0"]],[0,1890]],"1902":[1.5,"bwsi",[["000011100","011112100","011222100","112222100","122222110","111112210","000111110","000011000","000000000"],["11110","11210","11110","01110","00000"],["110","110","000"],["10","00"]],[1899]],"1908":[2.0,"bwi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1111111111110","0000000000000"],["1111110","1222210","1222210","1222210","1111110","0000000"],["1110","1210","1110"],["11","11"]],[1899,1906]],"1913":[2.0,"bwi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1111111111110","0000000000000"],["1111110","1222210","1222210","1222210","1111110","0000000"],["1110","1210","1110"],["11","11"]],[1912]],"1924":[2.0,"bwi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1111111111111","0000000000000"],["1111110","1222210","1222210","1222210","1111111","0000000"],["1110","1210","1111"],["11","11"]],[1921,1927]],"1932":[2.0,"bwi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1111111111110","0000000000000"],["1111110","1222210","1222210","1222210","1111110","0000000"],["1110","1210","1110"],["11","11"]],[1932,1936,1939,1944]],"1935w":[2.0,"bwi",[["111111111","122222221","122222221","122222221","122222221","122222221","122222221","122222221","122222221","111111111"],["11111","12221","12221","12221","11111"],["111","121","111"],["11","11"]],[1921,1927,1932,1936,1939,1944]],"1938":[1.0,"bwsi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222110","1111111111110","1111111111100"],["1111110","1222210","1222210","1222210","1111110","1111110"],["1110","1210","1110"],["11","11"],["1"]],[1936,1939,1944]],"1949":[2.0,"bwi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1111111111110","0000000000000"],["1111110","1222210","1222210","1222210","1111110","0000000"],["1110","1210","1110"],["11","11"]],[1949,1955]],"1960":[2.0,"bwi",[["1111111111110","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1222222222210","1111111111110","0000000000000"],["1111110","1222210","1222210","1222210","1111110","0000000"],["1110","1210","1110"],["11","11"]],[1960,1965]],"1963w":[2.0,"bwsi",[["111111111","122222221","122222221","122222221","122222221","122222221","122222221","122222221","122222221","122222221","122222221","111111111"],["11111","12221","12221","12221","12221","11111"],["111","121","111"],["11","11"]],[1949,1955,1960,1965,1970,1976]],"1970":[2.0,"bwi",[["1111111111111111","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1222222222222221","1111112222222221","0000012222222221","0000012222222221","0000011111111111"],["11111111","12222221","12222221","12222221","12222221","11122221","00122221","00111111"],["1111","1221","1121","0111"],["11","11"]],[1970,1976,"wood"]],"1981":[2.25,"obwrsi",[["11111111111111111111","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","11111111111111111111"],["1111111111","1222222221","1222222221","1222222221","1222222221","1222222221","1111111111"],["11111","12221","12221","11111"],["111","111"]],[]],"1991":[2.25,"obwrsi",[["11111111111111111111","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","11111111111111111111"],["1111111111","1222222221","1222222221","1222222221","1222222221","1222222221","1111111111"],["11111","12221","12221","11111"],["111","111"]],[]],"2000":[2.25,"obwrsi",[["11111111111111111111","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","11111111111111111111"],["1111111111","1222222221","1222222221","1222222221","1222222221","1222222221","1111111111"],["11111","12221","12221","11111"],["111","111"]],[]],"2007":[2.25,"obwrsi",[["11111111111111111111","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","11111111111111111111"],["1111111111","1222222221","1222222221","1222222221","1222222221","1222222221","1111111111"],["11111","12221","12221","11111"],["111","111"]],[]],"2015":[2.25,"obwrsi",[["11111111111111111111","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","11111111111111111111"],["1111111111","1222222221","1222222221","1222222221","1222222221","1222222221","1111111111"],["11111","12221","12221","11111"],["111","111"]],[]],"2024":[2.25,"obwrsi",[["11111111111111111111","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","12222222222222222221","11111111111111111111"],["1111111111","1222222221","1222222221","1222222221","1222222221","1222222221","1111111111"],["11111","12221","12221","11111"],["111","111"]],[]],"omegn1880s":[2.0,"bwi",[["222222222222222222222111","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","222222222222222222222221","122222222222222222222221","111111111111111111111111"],["222222222211","222222222221","222222222221","222222222221","222222222221","222222222221","222222222221","222222222221","111111111111"],["222221","222221","222221","222221","111111"],["221","221","111"]],[0,1890,1899]]}, LAYERS = { o: "wood", b: "block", w: "water", r: "road2", s: "print", i: "print" }, SOLID = .65, SIDE = 600, touch = matchMedia("(pointer:coarse)").matches;
 const squares = new Map(), waiting = []; let mixing = false;   // waiting: files that have arrived but are not coloured yet
-const load = src => new Promise((ok, no) => Object.assign(new Image(), { onload() { ok(this); }, onerror: no, src }));
+/* Opened as a file the page may not read the squares itself, only show them. Otherwise they are decoded in the background, a few at a time: each takes several MB until it is coloured. */
+const plainFile = location.protocol === "file:" || !window.createImageBitmap;
+const fetchIt = (src, how) => plainFile ? new Promise((ok, no) => Object.assign(new Image(), { onload() { ok(this); }, onerror: no, src })) : fetch(src, how).then(r => r.ok ? r.blob() : Promise.reject(r.status));
+const decode = file => plainFile ? file : createImageBitmap(file), load = src => fetchIt(src).then(decode);
 const scrap = document.createElement("canvas"), fileOf = (name, k, x, y) => `maps/${name}/${k}/${x}_${y}.webp${I18N.v}`;
 function colourIn(im, name) {
   const to = document.createElement("canvas"), g = to.getContext("2d"), p = scrap.getContext("2d"), n = SIDE; to.width = to.height = n; sizeTo(scrap, n, n); g.fillStyle = C.land; g.fillRect(0, 0, n, n);
@@ -241,7 +249,7 @@ const breathe = () => new Promise(ok => setTimeout(ok));
 async function wholeSheet(q, name) {   // the coarsest level in one picture
   const m = [...SCANS, ...WEST].find(s => s[1] === name), [res, , levels] = SHARP[name], k = levels.length - 1, r = res * 2 ** k, w = Math.ceil((m[4] - m[2]) / r), h = Math.ceil((m[5] - m[3]) / r), g = q.getContext("2d"), all = levels[k].flatMap((row, y) => [...row].map((v, x) => +v && load(fileOf(name, k, x, y)).then(im => [im, x, y]))).filter(Boolean);
   if (!grounds[name] && SHARP[name][3].length) all.push(load(`maps/${name}/ground.webp${I18N.v}`).then(im => { grounds[name] = im; }, () => {}));
-  const got = (await Promise.all(all)).filter(Boolean); q.width = w; q.height = h; for (const [im, x, y] of got) { const s = colourIn(im, name); g.drawImage(s, x * SIDE, y * SIDE); s.width = 0; await breathe(); }
+  const got = (await Promise.all(all)).filter(Boolean); q.width = w; q.height = h; q.here = true; wantSharp(); let t = performance.now(); for (const [im, x, y] of got) { const s = colourIn(im, name); im.close?.(); g.drawImage(s, x * SIDE, y * SIDE); s.width = 0; if (performance.now() - t > 6) { await breathe(); t = performance.now(); } }
   let left = 24e6; for (const [n, s] of Object.entries(sheets).filter(([n, s]) => s.ok && SHARP[n]).sort((a, b) => b[1].used - a[1].used)) if ((left -= s.width * s.height) < 0) { s.width = 0; delete sheets[n]; }
   q.used = performance.now();
 }
@@ -272,21 +280,31 @@ function squaresFor(m, v, above) {
   return null;
 }
 const hides = (m, x, y, d) => { if (!SHARP[m[1]]) return false; const [res, , [rows]] = SHARP[m[1]], c = res * SIDE; for (let j = Math.floor((y - m[3]) / c); j * c + m[3] < y + d; j++) for (let i = Math.floor((x - m[2]) / c); i * c + m[2] < x + d; i++) if (rows[j]?.[i] !== "2") return false; return true; };   // nothing of a lower map shows through here
-const sharpNow = v => { const l = [...westOf(v), ...layersOf(scanOf(year))]; return l.map((m, i) => [m, squaresFor(m, v, l[i + 1])]); }, sharpWanted = () => fadeAt(view.s) > 0 ? sharpNow({ ...view, z: view.s }).flatMap(l => l[1] || []) : [];
+const sharpNow = v => { const l = [...westOf(v), ...layersOf(scanOf(year))]; return l.map((m, i) => [m, squaresFor(m, v, l[i + 1])]); }, sharpWanted = (v = aim || view) => fadeAt(v.s) > 0 ? sharpNow({ ...v, z: v.s }).flatMap(l => l[1] || []) : [];   // in a flight: what is needed where it ends
 const sharpKey = v => sharpNow(v).map(([, l]) => l ? l.length && l[0].k + ":" + l.map(q => squares.get(q.key)?.pic ? 1 : 0).join("") : "").join();
 const sharpOnItsWay = () => sharpWanted().some(q => !squares.get(q.key)?.done);
-function wantSharp() {   // only when the map lies still and the year has rested
-  if (performance.now() - turned < REST) return;
-  const far = q => Math.hypot(q.at[0] + q.at[2] / 2 - view.x, q.at[1] + q.at[2] / 2 - view.y);   // from the middle of the view and out, so two maps that meet there get sharp together
-  for (const q of sharpWanted().sort((a, b) => far(a) - far(b))) { const s = squares.get(q.key); if (s) { s.used = performance.now(); continue; } const n = { used: performance.now(), name: q.name }; squares.set(q.key, n); load(fileOf(q.name, q.k, q.x, q.y)).then(im => { waiting.push([q.key, n, im]); mixSharp(); }, () => { n.done = true; repaint(); setTimeout(() => { if (squares.get(q.key) === n) squares.delete(q.key); }, 5000); }); }
+let asked = 0, flying = 0, queued = [];
+function wantSharp() {   // only when the year has rested, and when the map lies still, is dragged or flies to a known place. The whole sheets come first
+  if (performance.now() - turned < REST || ![...westOf(), ...layersOf(scanOf(year))].every(l => sheets[l[1]]?.here || sheets[l[1]]?.bad)) return; asked = performance.now();
+  const wanted = sharpWanted(), keys = new Set(wanted.map(q => q.key)); for (const [key, s] of squares) if (s.stop && !keys.has(key)) { squares.delete(key); s.stop.abort(); }   // not needed any more: makes room for those that are
+  const c = aim || view, far = q => Math.hypot(q.at[0] + q.at[2] / 2 - c.x, q.at[1] + q.at[2] / 2 - c.y);   // from the middle of the view and out, so two maps that meet there get sharp together
+  queued = wanted.sort((a, b) => far(a) - far(b)).filter(q => { const s = squares.get(q.key); if (s) s.used = performance.now(); return !s; }); nextSharp();
 }
-async function mixSharp() {   // one square at a time, so the page never freezes
+function nextSharp() {   // ten at a time, so they come from the middle and out, and little is on its way in vain when the reader moves on
+  while (flying < 10 && queued.length) {
+    const q = queued.shift(), n = { used: performance.now(), name: q.name, stop: new AbortController() }, end = () => { n.stop = null; flying--; nextSharp(); }; if (squares.has(q.key)) continue; squares.set(q.key, n); flying++;
+    fetchIt(fileOf(q.name, q.k, q.x, q.y), { signal: n.stop.signal }).then(file => { end(); waiting.push([q.key, n, file]); mixSharp(); }, () => { end(); n.done = true; if (squares.get(q.key) !== n) return; repaint(); setTimeout(() => { if (squares.get(q.key) === n) squares.delete(q.key); }, 5000); });   // did not come: asked for again when the map is next moved
+  }
+}
+let shownAt = 0, showing = 0; const showSharp = () => { const wait = sharpOnItsWay() ? shownAt + 200 - performance.now() : 0; if (wait > 0) showing ||= setTimeout(() => { showing = 0; showSharp(); }, wait); else { shownAt = performance.now(); repaint(); } };   // the whole picture is drawn again each time, so not for every single square
+async function mixSharp() {   // in short steps, so the page never freezes
   if (mixing) return; mixing = true; let t = performance.now();
   while (waiting.length) {
-    const [key, n, im] = waiting.shift(); if (squares.get(key) !== n) continue; if (!sharpWanted().some(q => q.key === key)) { squares.delete(key); continue; }   // the reader has moved on
-    n.pic = colourIn(im, n.name); n.done = true; await breathe(); if (performance.now() - t > 400) { t = performance.now(); repaint(); }
+    const keys = new Set(sharpWanted().map(q => q.key)), some = waiting.splice(0, 6).filter(([key, n]) => squares.get(key) === n && (keys.has(key) || !squares.delete(key))).map(([key, n, file]) => [key, n, Promise.resolve(decode(file)).catch(() => null)]);   // left out: the reader has moved on
+    for (const [key, n, coming] of some) { const im = await coming; if (im) { if (squares.get(key) === n) n.pic = colourIn(im, n.name); im.close?.(); } n.done = true; if (performance.now() - t > 6) { await breathe(); t = performance.now(); } }
+    showSharp();
   }
-  mixing = false; repaint(); let left = budget() / SIDE / SIDE; const keep = new Set(sharpWanted().map(q => q.key));
+  mixing = false; showSharp(); let left = budget() / SIDE / SIDE; const keep = new Set(sharpWanted().map(q => q.key));
   for (const [key, s] of [...squares].filter(q => q[1].pic).sort((a, b) => b[1].used - a[1].used)) if (--left < 0 && !keep.has(key)) { s.pic.width = 0; squares.delete(key); }
 }
 /* Draws one old map. Every square is filled from one picture only: its own or, until that has come, the best that is there already: the finer or coarser squares of the last zoom, or else the whole sheet. So the map never gets less sharp while it waits, and its soft edge is never laid on twice. All on whole pixels, so no seams show. */
@@ -332,14 +350,15 @@ function netPts() {
   const col = v => Math.max(0, Math.min(cols - 1, (v + 20) / CELL | 0)), row = v => Math.max(0, Math.min(rows - 1, (v + 20) / CELL | 0));
   return crowdNow = (x0, y0, x1, y1) => { let n = 0; for (let r = row(y0), re = row(y1); r <= re; r++) for (let c = col(x0), ce = col(x1); c <= ce; c++) { const q = grid[r * cols + c]; if (q) for (let i = 0; i < q.length; i += 2) if (q[i] > x0 && q[i] < x1 && q[i + 1] > y0 && q[i + 1] < y1) n++; } return n; };
 }
+let glowing = [];   // the stretches with a halo this year. Only they need the scale, and setting it on all of them made the browser work out every style again for each picture
 let raf = 0, onlyMoving = true, shown = null;   // shown: the view the lines and labels were last drawn for
 /* While the map is dragged, everything on it is one finished picture that is only moved. */
 function paint(moving = false) {
   clampView();
   if (moving && shown && shown.s === view.s && pic && pic.s === view.s && covers(pic, view)) { stage.style.transform = `translate(${(shown.x - view.x) * view.s}px,${(shown.y - view.y) * view.s}px)`; return; }
   stage.style.transform = ""; shown = { ...view };
-  world.setAttribute("transform", `translate(${W / 2 - view.x * view.s} ${H / 2 - view.y * view.s}) scale(${view.s})`); under.style.setProperty("--k", 1 / view.s); trains?.zoom(view.s); fitStrands(moving);
-  drawOver(); placeBase(moving); drawPlaces();
+  world.setAttribute("transform", `translate(${W / 2 - view.x * view.s} ${H / 2 - view.y * view.s}) scale(${view.s})`); for (const s of glowing) s.halo.style.setProperty("--k", 1 / view.s); trains?.zoom(view.s); fitStrands(moving);
+  drawOver(moving); placeBase(moving); drawPlaces();
 }
 const repaint = (moving = false) => { onlyMoving &&= moving; if (!raf) raf = requestAnimationFrame(() => { const m = onlyMoving; raf = 0; onlyMoving = true; paint(m); }); };
 
@@ -408,6 +427,7 @@ function drawNetwork() {
     const c = cls.join(" "); if (s.cls !== c) { s.cls = c; for (const g of [s.u, s.g, s.c]) g.setAttribute("class", c); }
     const red = t.live && t.mode === "metro", layer = t.live && (t.side || t.yard) ? side : red ? metro : t.live && t.mode === "tram" ? street : lines, core = red ? metroCores : cores; if (s.g.parentNode !== layer) layer.append(s.g); if (s.c.parentNode !== core) core.append(s.c);
   }
+  glowing = segs.filter(s => /\b(new|conv|stopped)\b/.test(s.cls));
   const live = segs.filter(s => st.get(s).live), added = segs.filter(s => st.get(s).isNew), gone = segs.filter(s => st.get(s).gone);
   marks = { arrows: [], pins: [], swaps: [], ends: lineEnds(live.filter(s => !st.get(s).susp && !s.depot)).concat(live.filter(s => s.depot === 1).map(s => ({ p: s.p.at(-1), n: s.ends[1], s }))) };
   for (const s of oneWayNew(year)) marks.arrows.push(s);
@@ -547,8 +567,10 @@ function pinSpots() {
 }
 /* ---------- overlay: arrows, termini, callouts ---------- */
 function arrowPath(x, y, a, r) { const c = Math.cos(a), s = Math.sin(a), q = (u, v) => `${(x + u * c - v * s).toFixed(1)} ${(y + u * s + v * c).toFixed(1)}`; return `M${q(r, 0)}L${q(-r * .75, r * .82)}L${q(-r * .3, 0)}L${q(-r * .75, -r * .82)}Z`; }
-const creditBox = () => { const c = $("#credit"); return [c.offsetLeft - 4, c.offsetTop - 2, c.offsetWidth + 8, c.offsetHeight + 8]; };
-function drawOver() {
+const creditBox = moving => { const [w, h, x, y] = sizeOf("#credit", moving); return [x - 4, y - 2, w + 8, h + 8]; };
+/* The sizes of the boxes on the map. While it moves they stay as they were: asking the browser makes it lay out the page at once. */
+let sizes = {}; const sizeOf = (id, moving) => { const key = [drawing, W, H, folded()].join(), e = $(id); if (sizes.key !== key) sizes = { key }; return moving && sizes[id] || (sizes[id] = [e.offsetWidth, e.offsetHeight, e.offsetLeft, e.offsetTop]); };
+function drawOver(moving) {
   const all = document.createDocumentFragment(), add = (t, a, txt) => { const e = sv(t, a); if (txt) e.textContent = txt; all.append(e); return e; };
   const style = "fill:var(--open);stroke:var(--land);stroke-width:1.5;paint-order:stroke";
   for (const { s, dir } of marks.arrows) {
@@ -562,7 +584,7 @@ function drawOver() {
     const cx = (x1 + x2) / 2 - (y2 - y1) * .3, cy = (y1 + y2) / 2 + (x2 - x1) * .3; add("path", { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, style: "fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round" });
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
-  const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 118, H - 70, 118, 70], ...(open === "lines" ? [W < 370 ? [0, H - 76, 56, 76] : [W - 173, H - 70, 60, 70]] : [])] : [[W - 172, 0, 172, 54], creditBox(), ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : [[0, H - $("#legend").offsetHeight - 16, $("#legend").offsetWidth + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
+  const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 118, H - 70, 118, 70], ...(open === "lines" ? [W < 370 ? [0, H - 76, 56, 76] : [W - 173, H - 70, 60, 70]] : [])] : [[W - 172, 0, 172, 54], creditBox(moving), ...(folded() ? [[0, 0, sizeOf("#panel", moving)[0] + 18, sizeOf("#panel", moving)[1] + 18]] : [[0, H - sizeOf("#legend", moving)[1] - 16, sizeOf("#legend", moving)[0] + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
   const crowd = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
@@ -934,7 +956,7 @@ const arrange = () => { placeLegend();
 narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 loadBackground();
-(window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) { for (const [, b] of BLOCKS) wantBlocks(b); for (const f of ["town", "roads", "streets"]) need(f).catch(() => {}); } }, { timeout: 6000 });   // the other periods, once the page is ready
+setTimeout(later, 1000, () => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) for (const f of ["town", "roads", "streets"]) need(f).catch(() => {}); });   // the other periods, once the page is ready
 window.OSLO = { go, stateAt, segs, perYear, view };
 /* For testing: buttons that switch between light and dark, and that keep the old maps when zoomed out. They only exist when the site runs on this computer, never on the published page. */
 if (/^(localhost|127\.0\.0\.1|100\.\d+\.\d+\.\d+)$/.test(location.hostname)) {

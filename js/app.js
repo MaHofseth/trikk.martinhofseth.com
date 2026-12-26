@@ -699,6 +699,13 @@ const swatch = (m, rail) => { const s = sv("svg", { width: 34, height: 12, viewB
   if (m === "horse") l("--horse", 3.4, "7 4"); else if (COLOR[m]) l(COLOR[m], 3.4); if (m === "gone") l("--close", 3.4, "7 5"); if (m === "ghost") s.append(sv("path", { d: "M2 6H32", style: "stroke:var(--ghost);stroke-width:2;stroke-dasharray:.1 4.4;stroke-linecap:round" })); if (m === "susp") s.append(sv("path", { d: "M3 6H32", style: "stroke:var(--ink2);stroke-width:3;stroke-dasharray:.1 6;stroke-linecap:round" }));
   if (m === "stopped") s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--close);stroke-width:11;opacity:var(--glow2);stroke-linecap:round" }));
   if (m === "new") { s.append(sv("path", { d: "M5 6H28", style: "stroke:var(--open);stroke-width:11;opacity:var(--glow);stroke-linecap:round" })); } if (m === "loop") s.append(sv("circle", { cx: 17, cy: 6, r: 4.6, style: "fill:none;stroke:var(--tram);stroke-width:1.8" })); if (m === "way") s.append(sv("path", { d: arrowPath(17, 6, 0, 6), style: "fill:var(--open)" })); return s; };
+/* The cursor on "Trikk", "T-bane" or a company in the panel or the legend: its track stands out on the map while the rest steps back. mode, and the company if it is only one. */
+let kindOn = false;
+function showKind(mode, co) {
+  if (!mode && !kindOn) return; kindOn = !!mode; $("#net").classList.toggle("kind", kindOn); strandsM.classList.toggle("kind", mode === "metro"); strandsT.classList.toggle("kind", !!mode && mode !== "metro");
+  for (const s of segs) { const t = mode && stateAt(s, year), on = !!t && t.live && t.mode === mode && (!co || (t.horse ? "horse" : t.co) === co); for (const g of [s.u, s.g, s.c]) g.classList.toggle("kind", on); }
+}
+function lights(row, mode, co) { row.onpointerenter = e => { if (e.pointerType === "mouse") showKind(mode, co); }; row.onpointerleave = () => showKind(); return row; }
 /* Metres of track per company: street trams before the merger in 1924, and light rail. Horse trams, all run by one company, are counted apart. */
 function companies(y, mode) { const c = {}; for (const s of segs) { const t = stateAt(s, y); if (t.live && !t.susp && !t.side && t.mode === mode && t.co) { const k = t.horse ? "horse" : t.co; c[k] = (c[k] || 0) + s.len; } } return c; }
 const lineCompany = (y, n) => y >= 1924 ? "" : y < 1894 ? "horse" : !n || (n >= 4 && n <= 11) ? "ks" : n <= 3 ? "kes" : "joint";   // 1910: Blue took 1–3, Green 4 and up
@@ -734,12 +741,12 @@ function drawPanel() {
   $("#year").textContent = year; const era = N.eras.findLast(e => e.from <= year); $("#era-name").textContent = era.name; $("#era-text").textContent = era.text.replaceAll("T-bane", "T-\u2060bane");   // never split at the hyphen
   celebrate();
  
-  const r = at(year), tot = $("#totals"); tot.replaceChildren();
+  showKind(); const r = at(year), tot = $("#totals"); tot.replaceChildren();
   for (const m of ["tram", "suburban", "metro"]) {
     if (!r[m]) continue;
     const co = companies(year, m), only = Object.keys(co)[0], split = Object.keys(co).length > 1 || m === "suburban" && only !== "all", horse = only === "horse" && !split;
-    tot.append(el("div", { className: split ? "tot head" : "tot" }, split ? el("span") : swatch(horse || m === "suburban" ? only : m, m === "suburban"), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })));
-    if (split) for (const c of m === "tram" ? ["horse", "ks", "kes", "kks"] : Object.keys(EDGE)) if (co[c]) tot.append(el("div", { className: "tot part" }, swatch(c, m === "suburban"), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })));
+    tot.append(lights(el("div", { className: split ? "tot head" : "tot" }, split ? el("span") : swatch(horse || m === "suburban" ? only : m, m === "suburban"), horse ? T.horse : MODE[m], el("b", { textContent: km(r[m]) + " km" })), m));
+    if (split) for (const c of m === "tram" ? ["horse", "ks", "kes", "kks"] : Object.keys(EDGE)) if (co[c]) tot.append(lights(el("div", { className: "tot part" }, swatch(c, m === "suburban"), T.company[c][0], el("b", { textContent: km(co[c]) + " km" })), m, c));
   }
   tot.append(el("div", { className: "tot sum" }, el("span", { textContent: T.route }), el("b", { textContent: km(r.tram + r.suburban + r.metro) + " km" })));
   drawLoops(); drawFacts(); fillTab();
@@ -880,7 +887,8 @@ $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k
 /* Two groups: what the lines are, and what happened to them. */
 function drawLegend() {
   const st = segs.map(s => stateAt(s, year)), L = T.legend, co = companies(year, "tram"), rail = companies(year, "suburban"), running = f => st.some(t => t.live && !t.susp && f(t));
-  const row = (m, text, show, small, rail, m2) => show && el("div", { className: m2 || m === "train" ? "row told" : "row" }, swatch(m, rail), el("span", { textContent: text }, small ? el("small", { textContent: small }) : null), m2 ? el("b", { textContent: km(m2) + " km" }) : ""), now = at(year);   // the kilometres are only seen in the card
+  showKind(); const lit = (q, m, rail) => m === "tram" || m === "metro" ? lights(q, m) : m === "horse" || COLOR[m] || rail ? lights(q, rail ? "suburban" : "tram", m) : q;
+  const row = (m, text, show, small, rail, m2) => show && lit(el("div", { className: m2 || m === "train" ? "row told" : "row" }, swatch(m, rail), el("span", { textContent: text }, small ? el("small", { textContent: small }) : null), m2 ? el("b", { textContent: km(m2) + " km" }) : ""), m, rail), now = at(year);   // the kilometres are only seen in the card
   const lines = [...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], c === "horse" && co.ks ? "" : T.company[c][1], false, co[c])), dressed("tram") ? ownRow("tram") : row("tram", L.tram, running(t => t.mode === "tram" && !t.horse && !t.co), "", false, now.tram), ...(dressed("tram") ? [] : Object.keys(EDGE)).map(c => row(c, T.company[c][0], rail[c], ["kes", "os"].includes(c) ? L.suburban : "", true, rail[c])), dressed("metro") ? ownRow("metro") : row("metro", L.metro, running(t => t.mode === "metro"), "", false, now.metro), row("train", L.train, trains?.any()), row("depot", L.depot, open !== "lines" && segs.some((s, i) => (s.depot && s.depot !== 3 && st[i].live) || st[i].yard)), row("limit", L.limit, true)];
   const changes = [row("new", L.new, st.some(t => t.isNew && t.live || t.conv || t.elec || t.back) || trains?.has("isNew")), row("way", L.way, oneWayNew(year).length), row("stopped", L.stopped, st.some(t => t.stopped) || trains?.has("stopped")), row("gone", L.gone, st.some(t => t.gone) || trains?.has("gone")), row("susp", L.susp, st.some(t => t.susp && !t.yard) || trains?.has("susp")), row("ghost", L.ghost, st.some(t => t.past))];
   $("#legend").replaceChildren(...[lines, open === "lines" ? dressed("metro") ? [] : [changes[4]] : changes].map(g => g.filter(Boolean)).filter(g => g.length).map(g => el("div", { className: "grp" }, ...g)));

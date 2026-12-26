@@ -257,16 +257,18 @@ function colourIn(im, name, level) {
 const breathe = () => new Promise(ok => setTimeout(ok));
 async function wholeSheet(q, name) {   // the coarsest level in one picture
   const m = [...SCANS, ...WEST, ...SOUTH].find(s => s[1] === name), [res, , levels] = SHARP[name], k = levels.length - 1, r = res * 2 ** k, w = Math.ceil((m[4] - m[2]) / r), h = Math.ceil((m[5] - m[3]) / r), g = q.getContext("2d"), all = levels[k].flatMap((row, y) => [...row].map((v, x) => +v && load(fileOf(name, k, x, y)).then(im => [im, x, y]))).filter(Boolean);
-  if (!grounds[name] && SHARP[name][3].length) all.push(load(`maps/${name}/ground.webp${I18N.v}`).then(im => { grounds[name] = im; }, () => {}));
+  const step = stepOf(name); all.push(...SHARP[name][3].filter(y => y === step || isNaN(y)).map(y => fetchGround(name, y)));
   const got = (await Promise.all(all)).filter(Boolean); q.width = w; q.height = h; q.here = true; wantSharp(); let t = performance.now(); for (const [im, x, y] of got) { const s = colourIn(im, name, k); im.close?.(); g.drawImage(s, x * SIDE, y * SIDE); s.width = 0; if (performance.now() - t > 6) { await breathe(); t = performance.now(); } }
   let left = 24e6; for (const [n, s] of Object.entries(sheets).filter(([n, s]) => s.ok && SHARP[n]).sort((a, b) => b[1].used - a[1].used)) if ((left -= s.width * s.height) < 0) { s.width = 0; delete sheets[n]; }
-  q.used = performance.now();
+  q.used = performance.now(); later(() => { for (const y of SHARP[name][3]) fetchGround(name, y); });   // the other steps, so the next years have theirs at once
 }
-/* The ground of the town under an old map: the same places as the shape in js/town.js, but with the edge at the houses the map shows, and not on its water. One small picture for each map, with a strip for each step of town.js. */
+/* The ground of the town under an old map: the same places as the shape in js/town.js, but with the edge at the houses the map shows, and not on its water. One small picture for each map and step of town.js. Until it has come the nearest step is shown. */
 const grounds = {}; let tinted = {};
+const stepOf = name => { const l = SHARP[name][3].filter(y => !isNaN(y)); return l.findLast(y => y <= year) ?? l[0]; }, fetchGround = (name, y) => grounds[name + "/" + y] ||= load(`maps/${name}/ground_${y}.webp${I18N.v}`).then(im => { grounds[name + "/" + y] = im; if (isNaN(y) || y === townAt()) repaint(); }, () => { setTimeout(() => { delete grounds[name + "/" + y]; }, 5000); });
+const groundHere = (name, y) => { const l = SHARP[name]?.[3] || []; if (!l.includes(y)) return null; const near = isNaN(y) ? [y] : l.filter(v => !isNaN(v)).sort((a, b) => Math.abs(a - y) - Math.abs(b - y)); if (!grounds[name + "/" + y] && sheets[name]?.ok) fetchGround(name, y); return near.find(v => grounds[name + "/" + v]?.width) ?? null; };   // the step there is a picture of
 function groundOf(name, much, y = townAt()) {   // y "wood": the woods under the 1970 map, from the sheets of 1979
-  const im = grounds[name], i = im ? SHARP[name][3].indexOf(y) : -1; if (i < 0) return null; const h = im.height / SHARP[name][3].length;
-  return tinted[name + y + much] ||= (() => { const q = document.createElement("canvas"), g = q.getContext("2d"); q.width = im.width; q.height = h; g.drawImage(im, 0, i * h, im.width, h, 0, 0, im.width, h); g.globalCompositeOperation = "source-in"; g.fillStyle = C.land; g.fillRect(0, 0, im.width, h); g.globalCompositeOperation = "source-atop"; g.globalAlpha = y === "wood" ? 1 : much; g.fillStyle = y === "wood" ? C.wood : C.town; g.fillRect(0, 0, im.width, h); return q; })();   // land and town mixed before they are laid down, or the soft edge shows as a white rim against the fields
+  y = groundHere(name, y); if (y === null) return null; const im = grounds[name + "/" + y], h = im.height;
+  return tinted[name + y + much] ||= (() => { const q = document.createElement("canvas"), g = q.getContext("2d"); q.width = im.width; q.height = h; g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = C.land; g.fillRect(0, 0, im.width, h); g.globalCompositeOperation = "source-atop"; g.globalAlpha = y === "wood" ? 1 : much; g.fillStyle = y === "wood" ? C.wood : C.town; g.fillRect(0, 0, im.width, h); return q; })();   // land and town mixed before they are laid down, or the soft edge shows as a white rim against the fields
 }
 function drawGround(much) {   // top map first: each keeps the ones below out of its frame. On whole pixels, so no seams show
   const on = [...westOf(), ...layersOf(scanOf(year))].map(m => [m, groundOf(m[1], much)]).filter(m => m[1]).reverse(), t = ctx.getTransform(), px = (v, o) => Math.round(v * t.a + o); if (!on.length) return false;
@@ -290,7 +292,7 @@ function squaresFor(m, v, above) {
 }
 const hides = (m, x, y, d) => { if (!SHARP[m[1]]) return false; const [res, , [rows]] = SHARP[m[1]], c = res * SIDE; for (let j = Math.floor((y - m[3]) / c); j * c + m[3] < y + d; j++) for (let i = Math.floor((x - m[2]) / c); i * c + m[2] < x + d; i++) if (rows[j]?.[i] !== "2") return false; return true; };   // nothing of a lower map shows through here
 const sharpNow = v => { const l = [...westOf(v), ...layersOf(scanOf(year))]; return l.map((m, i) => [m, squaresFor(m, v, l[i + 1])]); }, sharpWanted = (v = aim || view) => fadeAt(v.s) > 0 ? sharpNow({ ...v, z: v.s }).flatMap(l => l[1] || []) : [];   // in a flight: what is needed where it ends
-const sharpKey = v => sharpNow(v).map(([, l]) => l ? l.length && l[0].k + ":" + l.map(q => squares.get(q.key)?.pic ? 1 : 0).join("") : "").join();
+const sharpKey = v => sharpNow(v).map(([, l]) => l ? l.length && l[0].k + ":" + l.map(q => squares.get(q.key)?.pic ? 1 : 0).join("") : "").join() + (tint ? sharpNow(v).map(([m]) => sheets[m[1]]?.ok ? groundHere(m[1], townAt()) : "").join() : "");
 const sharpOnItsWay = () => sharpWanted().some(q => !squares.get(q.key)?.done);
 let asked = 0, flying = 0, queued = [];
 function wantSharp() {   // only when the year has rested, and when the map lies still, is dragged or flies to a known place. The whole sheets come first
@@ -1043,7 +1045,7 @@ document.addEventListener("touchend", e => {
 addEventListener("online", () => setTimeout(repaint, 5100)); addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
-let hoverAt = null; const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; const settled = () => { clearTimeout(settle); settle = setTimeout(() => { paint(); layoutCallouts(); }, 180); };
+let hoverAt = null; const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; let pause = 0; const settled = (ms = 180) => { clearTimeout(pause); pause = setTimeout(wantSharp, 60); clearTimeout(settle); settle = setTimeout(() => { settle = 0; paint(); layoutCallouts(); }, ms); };   // the sharp map is asked for at the first pause, before the picture is drawn anew
 function zoomAt(px, py, f) { cancelAnimationFrame(anim); aim = before = null; const [x, y] = toWorld(px, py); view.s = Math.min(1.1, Math.max(minS(), view.s * f)); view.x = x - (px - W / 2) / view.s; view.y = y - (py - H / 2) / view.s; setFollow(false); hideTip(); repaint(true); settled(); }
 map.addEventListener("wheel", e => { e.preventDefault(); const m = map.getBoundingClientRect(); zoomAt(e.clientX - m.left, e.clientY - m.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
 map.addEventListener("pointerdown", e => { if (e.button || e.ctrlKey || e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); map.style.cursor = ""; pinch = 0; if (ptr.size === 1) { moved = false; start = [e.clientX, e.clientY]; } });
@@ -1055,7 +1057,7 @@ map.addEventListener("pointermove", e => {
   else { ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = map.getBoundingClientRect(); if (pinch) zoomAt((a[0] + b[0]) / 2 - m.left, (a[1] + b[1]) / 2 - m.top, d / pinch); pinch = d; }
 });
 const wholeNetwork = () => { before = null; hideTip(); if (narrow.matches && sticky) { sticky = null; setFocus(null); } setFollow(true); followNetwork(true); };
-const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag");
+const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) { map.classList.remove("drag"); if (settle && e.pointerType !== "mouse") settled(40); }   // the fingers are lifted: no need to wait for more
   if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (pinTip(e)) onPin = true; else { const m = map.getBoundingClientRect(); if (clickLine(e.clientX - m.left, e.clientY - m.top, 16)) onPin = true; else hoverLine(e); } }
   else if (e.type === "pointerup" && e.pointerType === "mouse" && !e.button && !moved && !ptr.size && !e.target.closest("button,a,#legend")) { const m = map.getBoundingClientRect(), v = pinNear(e.clientX - m.left, e.clientY - m.top, 13); if (v) { onPin = true; readEvent(v); } else if (clickLine(e.clientX - m.left, e.clientY - m.top, 9)) onPin = true; }
   else if (moved && !ptr.size && !follow && narrow.matches) { const b = boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })), t = fitTarget(b); if (view.s <= t.s * 1.05 && (b[3] - b[1]) * t.s <= H) wholeNetwork(); }   // phones have no buttons: zooming all the way out shows the whole network again

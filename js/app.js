@@ -463,7 +463,7 @@ function drawRoute() {
   const groups = [sv("g"), sv("g"), sv("g")], out = line.r.o.map(part), end = (q, p, n) => q.filter(x => still(x.s)).map(x => ({ p, n: word(n), s: { len: 1e6 } }));
   for (const { s, p } of routeParts()) { const t = stateAt(s, year), d = "M" + p.map(q => q.join(" ")).join("L"); ["case", "main", "core"].forEach((k, i) => groups[i].append(sv("g", { class: ["seg live", t.mode, t.co, t.horse && "horse"].filter(Boolean).join(" ") }, sv("path", { d, class: k })))); }
   route.replaceChildren(...groups); if (world.lastChild !== chosen) world.append(route, chosen);
-  const ends = [...end([out[0]], out[0].p[0], line.a), ...(line.a === line.b ? [] : end([out.at(-1)], out.at(-1).p.at(-1), line.b)), ...(line.r.d || []).map(([k, m]) => ({ p: part([k, m, m + 1]).p[0], n: "", s: { len: 0 } }))]; marks = { arrows: [], pins: open === "lines" ? pinsOn(routeParts()) : [], swaps: [], ends };
+  const cut = line.r.c || 0, ends = [...end([out[0]], out[0].p[0], cut & 1 ? "" : line.a), ...(line.a === line.b && !cut ? [] : end([out.at(-1)], out.at(-1).p.at(-1), cut & 2 ? "" : line.b)), ...(line.r.d || []).map(([k, m]) => ({ p: part([k, m, m + 1]).p[0], n: "", s: { len: 0 } }))]; marks = { arrows: [], pins: open === "lines" ? pinsOn(routeParts()) : [], swaps: [], ends };
 }
 /* ---------- the lines in their own colours ---------- */
 /* In the tab with the lines the map is like the official ones: each line in its own colour, side by side where they share a track. Metro lines are thicker, and without the white stripe, which would make the colours pale. N.colours has the colours by period, and N.strands which lines ran and how far each lies to the right of its track, in half strands of metro and half strands of tram (tools/strands.py). Before the first map with colours, and in the other tabs, nothing of this shows. */
@@ -482,7 +482,7 @@ function wear() {
   route.style.display = set && line && dressed(line.m) ? "none" : ""; if (!set) { if (worn) { worn = null; wornKey = ""; full = new Set(); for (const g of [strandsM, strandsT, chosen]) g.replaceChildren(); } return; }
   const colours = [coloursOf("metro"), coloursOf("tram")], key = [set.y, ...["metro", "tram"].map(k => N.colours[k].findLastIndex(q => q[0] <= year)), line ? line.y + "/" + line.i : "", ...set.l.flatMap(([y, , ...paths]) => y === year ? "" : paths.flatMap(p => p.filter((_, j) => j % 5 === 0 && !open_(segs[p[j]], y))))].join();
   if (key === wornKey) return; wornKey = key; wornAt = 0; full = new Set(); worn = set.l.map(([y, i, ...paths]) => {
-    const [n, m, , , , r] = N.lines.find(l => l.y === y).l[i], metro = m === "metro", c = colours[metro ? 0 : 1]?.[n], on = line && line.y === y && line.i === i ? " on" : ""; for (const [k, , b] of [...r.o, ...(r.b || [])]) if (b === undefined && open_(segs[k], y)) full.add(segs[k]);
+    const x = N.lines.find(l => l.y === y).l[i], [n, m] = x, r = routeOf(x), metro = m === "metro", c = colours[metro ? 0 : 1]?.[n], on = line && line.y === y && line.i === i ? " on" : ""; for (const [k, , b] of [...r.o, ...(r.b || [])]) if (b === undefined && open_(segs[k], y)) full.add(segs[k]);
     const runs = []; for (const p of paths) { let run = null; for (let j = 0; j < p.length; j += 5) if (!open_(segs[p[j]], y)) run = null; else { if (!run) runs.push(run = []); run.push({ s: p[j], c: (p[j + 1] + p[j + 2]) / 2, p: part(p.slice(j, j + 3)).p, side: p[j + 2] > p[j + 1] ? 1 : -1, m: p[j + 3], t: p[j + 4] }); } }
     return { metro, on, runs, g: ["case", "main"].map(k => sv("path", { class: k + " own" + on, "data-line": n, style: c ? hues(c) : "--a:var(--tram);--b:var(--tram)" })) };
   });
@@ -541,11 +541,13 @@ function ownRow(m) {
 }
 const lineName = l => [l.n && (/\d/.test(l.n) ? T.line(l.n) : l.n), `${word(l.a)} – ${word(l.b)}`].filter(Boolean).join(" ");
 const sameLine = (l, k) => l && k && l.y === k.y && l.i === k.i;
-const listed = (l, i) => ({ y: l.y, i, n: l.l[i][0], m: l.l[i][1], a: l.l[i][2], b: l.l[i][3], r: l.l[i][5] });
+/* The way of a line in the year shown. When track closed between two lists of lines, the build has laid the line anew on what was still open: [6] has [[first year, way], ...], or only the year when the old way was open again. "c" in a way tells that it was cut short: 1 at the first stop, 2 at the last. */
+const routeOf = x => x[6]?.findLast(q => q[0] <= year)?.[1] || x[5];
+const listed = (l, i) => { const x = l.l[i], r = routeOf(x); return { y: l.y, i, n: x[0], m: x[1], a: x[2], b: x[3], r, moved: r !== x[5] }; };
 const listFor = metro => N.lines.findLast(l => l.y <= year && l.l.some(x => (x[1] === "metro") === metro));
 /* The same line in the list for another year: same number and at least one end in common, or both ends if it had no number. */
 function lineNow() {
-  const l = listFor(line.m === "metro"); if (!l || (line.m === "metro" && !at(year).metro)) return null; if (l.y === line.y) return line;
+  const l = listFor(line.m === "metro"); if (!l || (line.m === "metro" && !at(year).metro)) return null; if (l.y === line.y) return listed(l, line.i);
   const same = l.l.map((_, i) => listed(l, i)).filter(k => k.r && (k.m === "metro") === (line.m === "metro") && k.n === line.n).map(k => [k, [k.a, k.b].filter(q => q === line.a || q === line.b).length]).filter(([k, n]) => n >= (k.n ? 1 : 2)).sort((a, b) => b[1] - a[1]);
   return same[0]?.[0] || null;
 }
@@ -553,7 +555,7 @@ function setLine(l) {
   const before = !!line; line = l; $("#net").classList.toggle("line", !!l); if (!l) route.replaceChildren();
   const box = $("#picked"), had = box.contains(document.activeElement); box.replaceChildren();
   if (l) box.append(el("button", { title: T.clearLine, onclick: () => pickLine(null) }, el("span", { textContent: lineName(l) + (l.y === year ? "" : ` (${l.y})`) }), el("span", { className: "x", textContent: "×", "aria-hidden": "true" }), el("span", { className: "vh", textContent: T.clearLine })));
-  for (const b of document.querySelectorAll(".lines button")) { b.setAttribute("aria-pressed", sameLine(b.line, l)); b.querySelector(".cut").hidden = !(sameLine(b.line, l) && routeParts().length < l.r.o.length + (l.r.b || []).length); }
+  for (const b of document.querySelectorAll(".lines button")) { b.setAttribute("aria-pressed", sameLine(b.line, l)); const note = b.querySelector(".cut"); note.hidden = !(sameLine(b.line, l) && l.moved); if (!note.hidden) note.textContent = l.r.c ? T.cutLine : T.movedLine; }
   if (had && before && !l) document.querySelector(".lines button.last")?.focus({ preventScroll: true });
 }
 let wasFollowing = true;

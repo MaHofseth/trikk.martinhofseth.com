@@ -504,10 +504,10 @@ function sparse(p, tol) {
   while (todo.length) { const [a, b] = todo.pop(); let far = 0, at = 0; for (let i = a + 1; i < b; i++) { const d = segDist2(p[i][0], p[i][1], p[a], p[b]); if (d > far) { far = d; at = i; } } if (far > tol * tol) { keep[at] = 1; todo.push([a, at], [at, b]); } }
   return p.filter((_, i) => keep[i]);
 }
-/* One line beside its tracks. k: metres in a pixel, wide(piece): metres to the right. Where other lines join or leave, the line moves over little by little on the side where it has fewer beside it, so that it runs straight through the junction. */
+/* One line beside its tracks. k: metres in a pixel, wide(piece): metres to the right. Where other lines join or leave, the line moves over little by little on the side where it has fewer beside it, so that it runs straight through the junction. Cuts are in whole metres, so two pieces can overlap by up to a metre: such a step back would turn right into left, and is left out. */
 function strand(run, k, wide) {
   const q = [], ends = []; let t = 0; const EASE = 9 * k, LONG = 45 * k;
-  for (const r of run) { const o = wide(r) * r.side; for (const p of r.sparse) { const a = q.at(-1), d = a ? Math.sqrt(dist2(a, p)) : 0; if (a && d < .05) continue; t += d; q.push([p[0], p[1], t]); } ends.push([t, o, r.n]); }
+  for (const r of run) { const o = wide(r) * r.side; for (const p of r.sparse) { const a = q.at(-1), d = a ? Math.sqrt(dist2(a, p)) : 0; if (a && d < 1.2) continue; t += d; q.push([p[0], p[1], t]); } ends.push([t, o, r.n]); }
   if (q.length < 2) return ""; const steps = []; for (let i = 1; i < ends.length; i++) if (ends[i][1] !== ends[i - 1][1]) steps.push(i);
   const moves = steps.map((i, j) => { const v = ends[i - 1][0], n = ends[i][2] - ends[i - 1][2], back = v - (j ? ends[steps[j - 1] - 1][0] : 0), on = (j < steps.length - 1 ? ends[steps[j + 1] - 1][0] : t) - v, far = d => Math.min(LONG, d); return [n > 0 ? v - far(back) : n < 0 ? v : v - Math.min(EASE, back / 2), n > 0 ? v : n < 0 ? v + far(on) : v + Math.min(EASE, on / 2), ends[i][1] - ends[i - 1][1], n && (n > 0 ? back : on) <= LONG]; });
   const beside = v => { let o = ends[0][1]; for (const [a, b, d, even] of moves) if (v >= b) o += d; else if (v > a) { const f = (v - a) / (b - a); o += d * (even ? f : f * f * (3 - 2 * f)); } return o; };   // on a short stretch straight across from end to end

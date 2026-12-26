@@ -1,6 +1,6 @@
 :root{
   color-scheme:light dark;
-  --land:#f5f5f0; --town:#e8d8bc; --block:#e4d5bb; --water:#a9cde1; --wood:#d5e5cb; --park:#c6ddb8; --road:#cdd0ca; --road2:#b5bbb8; --rail:#8d979a; --place:#4f5d64; --print:#68767e; --limit:#434c52;
+  --land:#f5f5f0; --field:#f5f0d6; --town:#e8d8bc; --block:#e4d5bb; --water:#a9cde1; --wood:#d5e5cb; --park:#c6ddb8; --road:#cdd0ca; --road2:#b5bbb8; --rail:#8d979a; --place:#4f5d64; --print:#68767e; --limit:#434c52;
   --panel:#ffffff; --ink:#15222b; --ink2:#50606a; --line:#d8dedf; --hover:#eef2f3; --accent:#15222b; --link:#1c6ddd;
   --horse:#6b3a1a; --ks:#5a8500; --kks:#a8143c; --tram:#1c6ddd; --suburban:#f5b800; --hkb:#754a00; --eb:#111a20; --ak:#4a9a2a; --bb:#00828e; --metro:#cf2447; --train:#7b3fa3; --open:#00875a; --close:#ea4616; --close-ink:#c0380c; --cut:var(--close); --ghost:#8b979d; --glow:.32; --glow2:.28;
   --num:"DIN Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
@@ -8,7 +8,7 @@
 }
 /* Dark mode. The first two lines are the map: --land, --water, --block and --print are also what the old maps are recoloured to when they load (darken() in app.js), so changing them here is enough. */
 @media (prefers-color-scheme:dark){:root{
-  --land:#1f1c18; --town:#3e3529; --block:#4e4231; --water:#21495a; --wood:#2c3324; --park:#344029; --road:#594f41; --road2:#63594a; --rail:#8d8271; --place:#d6cebf; --print:#766a58; --limit:#9a9489;   /* the light map by night: sand-coloured blocks, and streets and open land darker than them. The print is only a little lighter than the blocks, so the lines stand out */
+  --land:#1f1c18; --field:#28241a; --town:#3e3529; --block:#4e4231; --water:#21495a; --wood:#2c3324; --park:#344029; --road:#594f41; --road2:#63594a; --rail:#8d8271; --place:#d6cebf; --print:#766a58; --limit:#9a9489;   /* the light map by night: sand-coloured blocks, and streets and open land darker than them. The print is only a little lighter than the blocks, so the lines stand out */
   --horse:#b58259; --ks:#7cab20; --kks:#e24d6d; --tram:#428bf1; --suburban:#ffc61f; --hkb:#ad7130; --eb:#808080; --ak:#43922a; --bb:#068a96; --metro:#ee4456; --train:#a873d6;   /* the same hues as in the light version, bright enough for at least 3:1 on land and on blocks. Near-black has no dark counterpart, so Ekebergbanen is the neutral grey one */
   --panel:#191919; --ink:#ededed; --ink2:#adadad; --line:#363636; --hover:#262626; --accent:#ededed; --link:#4a93f5;
   --open:#1fa574; --close:#f4582b; --close-ink:#ff8560; --glow:.6; --glow2:.5;

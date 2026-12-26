@@ -56,7 +56,7 @@ const km = m => { const k = m / 1000; return k === 0 ? "0" : k < 10 ? k.toFixed(
 const map = $("#map"), stage = $("#stage"), canvas = $("#base"), ctx = canvas.getContext("2d"), names = $("#names"), pen = names.getContext("2d"), world = $("#world"), over = $("#over"), callouts = $("#callouts");
 const view = { x: 0, y: 0, s: .05 }; let W = 0, H = 0, follow = true, year = Y0, anim = 0, focusIds = null, line = null;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","town","block","water","wood","park","road","road2","rail","place","print","limit"]) C[k] = css("--" + k); C.txt = css("--txt"); };
+let marks = { arrows: [], pins: [], swaps: [], ends: [] }, C = {}; const readColors = () => { for (const k of ["land","field","town","block","water","wood","park","road","road2","rail","place","print","limit"]) C[k] = css("--" + k); C.txt = css("--txt"); }, openLand = () => year < 1970 ? C.field : C.land;   // before 1970 the open land round the city was mostly farms, so it has a colour of its own
 /* The background comes in separate files after the page has started: water and woods, dated parts, and the city blocks of the period shown. The lines are on the map before any of it. */
 const files = {}; function need(name) { return files[name] ||= new Promise((ok, no) => document.body.append(Object.assign(document.createElement("script"), { src: `js/${name}.js${I18N.v}`, async: true, onload: ok, onerror: () => { delete files[name]; no(); } }))); }
 const shape = d => { let p; return () => p ||= new Path2D(d); };   // made the first time it is drawn
@@ -195,18 +195,18 @@ let limitPath = {};
 function drawLimits(z) {
   const on = then("limits"), key = on.map(r => H0.limits.indexOf(r)).join(), px = 1 / z; if (!on.length) return;
   if (limitPath.key !== key) { const p = new Path2D(); for (const r of on) p.addPath(r.p()); limitPath = { key, p }; }
-  ctx.save(); for (const [c, w, a, dash] of [[C.land, 4.5, .8, []], [C.limit, 1.6, 1, [8, 5]]]) { ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.globalAlpha = a; ctx.setLineDash(dash.map(d => d * px)); ctx.stroke(limitPath.p); } ctx.restore();
+  ctx.save(); for (const [c, w, a, dash] of [[openLand(), 4.5, .8, []], [C.limit, 1.6, 1, [8, 5]]]) { ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.globalAlpha = a; ctx.setLineDash(dash.map(d => d * px)); ctx.stroke(limitPath.p); } ctx.restore();
 }
 function drawBase(v) {
   const dpr = slow ? Math.min(1.5, dprNow()) : dprNow(), s = v.s, z = v.z, px = 1 / z, e = EDGE_PX(), w = W + 2 * e, h = H + 2 * e;
   sizeTo(canvas, Math.round(w * dpr), Math.round(h * dpr)); canvas.style.cssText = `left:${-e}px;top:${-e}px;width:${w}px;height:${h}px`;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = C.land; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = openLand(); ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - v.x * s), dpr * (h / 2 - v.y * s));
   ctx.lineJoin = ctx.lineCap = "round";
   const fill = (k, c) => { if (!P[k]) return; ctx.fillStyle = c; ctx.fill(P[k](), "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const p of P[k] ? [P[k]] : then(k).map(r => r.p)) ctx.stroke(p()); };
   const over = tint && fadeAt(z) > 0, town = !over && blocks[blocksAt(year)];
   const fine = closeUp(z, v) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } const out = taller(s, h) ? "O" : null; const ground = () => { if (year < 1970) drawEarly(z); else { fill("wood", C.wood); if (out) fill("woodO", C.wood); drawTown(z); fill(fine ? "park1" : "park", C.park); } }; if (over) townTint = year < 1979 ? .36 + .36 * farOut(z) : 0; ground(); townTint = null; if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } const flat = (c, f) => { sizeTo(c, canvas.width, canvas.height); const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, c.width, c.height); f(g); return c; }, dry = over && flat(drySheet, g => g.drawImage(canvas, 0, 0));   // land, woods and parks before any water is drawn
-  if (over) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = C.land; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); ground(); }   // and once more for the places outside the old maps
+  if (over) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = openLand(); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); ground(); }   // and once more for the places outside the old maps
   fill("sea", C.water); if (out) { fill("seaO", C.water); fill("lakesO", C.water); } fill(fine ? "lakes1" : "lakes", C.water); ctx.fillStyle = C.water; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river && !over) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * z * 1.6));
   const there = 1 - farOut(z) * (1 - Math.min(1, (year - 1969) / 16));   // the drawn streets start in 1970. Zoomed out they come in little by little until 1985, or the city would seem to change overnight
   if (year >= 1970 && there > 0 && !inSheet(s, v)) {
@@ -315,7 +315,7 @@ function drawPlaces() {
     const taken = (a, b) => used.some(u => Math.abs(u[0] - a) < u[2] + w && Math.abs(u[1] - b) < 17);
     if (!p.w) { let best = null; for (const [dx, dy] of [[0, 0], [0, -15], [0, 15], [w * .6, 0], [-w * .6, 0], [0, -28], [0, 28], [w * 1.1, 0], [-w * 1.1, 0], [w * 1.7, 0], [-w * 1.7, 0]]) { const n = crowd(x + dx - w, y + dy - 11, x + dx + w, y + dy + 11) * 3 + (Math.abs(dx) + Math.abs(dy)) * .05 + (taken(x + dx, y + dy) ? 99 : 0); if (!best || n < best[0]) best = [n, dx, dy]; if (!n) break; } if (best[0] > 12) continue; x += best[1]; y += best[2]; }
     if (taken(x, y)) continue;
-    used.push([x, y, w]); ctx.strokeStyle = p.w ? C.water : C.land; ctx.lineWidth = 3; ctx.strokeText(p.n, x, y); ctx.fillStyle = C.place; ctx.fillText(p.n, x, y);
+    used.push([x, y, w]); ctx.strokeStyle = p.w ? C.water : openLand(); ctx.lineWidth = 3; ctx.strokeText(p.n, x, y); ctx.fillStyle = C.place; ctx.fillText(p.n, x, y);
   }
 }
 /* How many screen points, at most ~10 px apart along every visible line, are inside a box. For label placement. Points are sorted into squares of 32 px, so a box only looks at its own. */

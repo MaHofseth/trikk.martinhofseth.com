@@ -459,17 +459,17 @@ function part([i, a, b]) {
   return { s, p: a < b ? out : out.reverse() };
 }
 /* Track that has closed since an older list was made is left out. */
-const still = s => { const t = stateAt(s, year); return line.y === year || (t.live && !t.susp); };
-const routeParts = () => [...line.r.o, ...(line.r.b || [])].map(part).filter(q => still(q.s));
+const still = (s, l = line) => { const t = stateAt(s, year); return l.y === year || (t.live && !t.susp); };
+const routeParts = (l = line) => [...l.r.o, ...(l.r.b || [])].map(part).filter(q => still(q.s, l));
 /* The year's changes on the track the chosen line uses, each with its number at a place on the line. */
 function pinsOn(parts) {
   const on = new Set(parts.map(q => q.s)), by = p => parts.some(q => q.p.some((b, i) => i && segDist2(p[0], p[1], q.p[i - 1], b) < 60 * 60));
   return pinned(year).filter(e => e.n).map(e => { const l = e.segs.map(i => byId[i]).filter(s => on.has(s)); if (!l.length) return null; let p = anchor(e); if (!by(p)) p = mid(l); return { e, x: p[0], y: p[1] }; }).filter(Boolean);
 }
+const routeLook = l => { const groups = [sv("g"), sv("g"), sv("g")]; for (const { s, p } of routeParts(l)) { const t = stateAt(s, year), d = "M" + p.map(q => q.join(" ")).join("L"); ["case", "main", "core"].forEach((k, i) => groups[i].append(sv("g", { class: ["seg live", t.mode, t.co, t.horse && "horse"].filter(Boolean).join(" ") }, sv("path", { d, class: k })))); } return groups; };
 function drawRoute() {
-  const groups = [sv("g"), sv("g"), sv("g")], out = line.r.o.map(part), end = (q, p, n) => q.filter(x => still(x.s)).map(x => ({ p, n: word(n), s: { len: 1e6 } }));
-  for (const { s, p } of routeParts()) { const t = stateAt(s, year), d = "M" + p.map(q => q.join(" ")).join("L"); ["case", "main", "core"].forEach((k, i) => groups[i].append(sv("g", { class: ["seg live", t.mode, t.co, t.horse && "horse"].filter(Boolean).join(" ") }, sv("path", { d, class: k })))); }
-  route.replaceChildren(...groups); if (world.lastChild !== chosen) world.append(route, chosen);
+  const out = line.r.o.map(part), end = (q, p, n) => q.filter(x => still(x.s)).map(x => ({ p, n: word(n), s: { len: 1e6 } }));
+  route.replaceChildren(...routeLook(line)); if (world.lastChild !== chosen) world.append(route, chosen);
   const cut = line.r.c || 0, ends = [...end([out[0]], out[0].p[0], cut & 1 ? "" : line.a), ...(line.a === line.b && !cut ? [] : end([out.at(-1)], out.at(-1).p.at(-1), cut & 2 ? "" : line.b)), ...(line.r.d || []).map(([k, m]) => ({ p: part([k, m, m + 1]).p[0], n: "", s: { len: 0 } }))]; marks = { arrows: [], pins: open === "lines" ? pinsOn(routeParts()) : [], swaps: [], ends };
 }
 /* ---------- the lines in their own colours ---------- */
@@ -479,6 +479,24 @@ const hues = c => `--a:${c[0]};--b:${c[1]}`, badgeHues = c => `--a:${c[2]};--b:$
 const badge = (n, m, plain) => { const c = coloursOf(m)?.[n]; return el("span", { className: "num " + (c ? "own" : plain), style: c ? badgeHues(c) : "", textContent: n || "·" }); };
 const strandsM = sv("g", { class: "strands" }), strandsT = sv("g", { class: "strands" }); metroCores.after(strandsM); street.after(strandsT);
 const chosen = sv("g", { class: "strands" }); world.append(chosen);   // the chosen line, above everything else
+/* The line under the cursor lights up in the tab with the lines, on the map and in the list. It is drawn once more on top, and the others step back. */
+const glow = sv("g", { id: "hint" }); let hinted = null;
+function hint(l) {
+  if (l && sameLine(l, line)) l = null; if (l ? sameLine(l, hinted) : !hinted) return; hinted = l; $("#net").classList.toggle("hint", !!l); for (const b of document.querySelectorAll(".lines button")) b.classList.toggle("hint", !!sameLine(b.line, l));
+  const w = l && worn?.find(q => q.y === l.y && q.i === l.i); glow.setAttribute("class", w ? "strands" : ""); if (w) glow.style.setProperty("--w", (w.metro ? strandsM : strandsT).style.getPropertyValue("--w"));
+  glow.replaceChildren(...!l ? [] : w ? w.g.map(g => { const c = g.cloneNode(); c.classList.add("on"); return c; }) : routeLook(l)); if (l) world.append(glow);
+}
+/* The lines at a place on the map: one if they have their own colours and lie side by side, or all that share the track. reach: in pixels. */
+function linesAt(px, py, reach) {
+  if (open !== "lines") return []; const [x, y] = toWorld(px, py), r2 = (reach / view.s) ** 2, away = p => { let d = 1e12; for (let i = 1; i < p.length; i++) d = Math.min(d, segDist2(x, y, p[i - 1], p[i])); return d; };
+  let best = null, far = r2; for (const w of worn || []) for (const p of w.at || []) { const d = away(p); if (d < far) { far = d; best = w; } }
+  if (best) return [listed(N.lines.find(l => l.y === best.y), best.i)];
+  const s = pick(px, py), metro = s && stateAt(s, year).mode === "metro"; if (!s || dressed(metro ? "metro" : "tram")) return []; const list = listFor(metro); if (!list) return [];
+  return list.l.map((_, i) => listed(list, i)).filter(k => k.r && (k.m === "metro") === metro && [...k.r.o, ...(k.r.b || [])].some(q => segs[q[0]] === s && away(part(q).p) < (12 / view.s) ** 2));
+}
+/* What a click there chooses: the line, or the next one when several share the track. Another click on the last of them lets go. */
+const nextLine = l => { const i = l.findIndex(k => sameLine(k, line)); return i < 0 ? l[0] : l[i + 1] || l[i]; };
+function clickLine(px, py, reach) { const l = linesAt(px, py, reach); if (!l.length) return false; pickLine(nextLine(l)); document.querySelector('.lines [aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); return true; }
 let worn = null, wornKey = "", wornAt = 0, wearTime = 0, full = new Set();   // worn: the lines drawn now. full: stretches that a line covers from end to end
 /* The tab with the lines shows only where the lines go: no side tracks or loops, and from the first map with colours no other track without a line either. What opened that year stays, as the lists of lines can be from the year before. */
 const aside = (s, t) => open === "lines" && t.live && (t.side || t.yard || plain(s, t) && !full.has(s) && !t.isNew);
@@ -491,7 +509,7 @@ function wear() {
   if (key === wornKey) return; wornKey = key; wornAt = 0; full = new Set(); worn = set.l.map(([y, i, ...paths]) => {
     const x = N.lines.find(l => l.y === y).l[i], [n, m] = x, r = routeOf(x), metro = m === "metro", c = colours[metro ? 0 : 1]?.[n], on = line && line.y === y && line.i === i ? " on" : ""; for (const [k, , b] of [...r.o, ...(r.b || [])]) if (b === undefined && open_(segs[k], y)) full.add(segs[k]);
     const runs = []; for (const p of paths) { let run = null; for (let j = 0; j < p.length; j += 5) if (!open_(segs[p[j]], y)) run = null; else { if (!run) runs.push(run = []); run.push({ s: p[j], c: (p[j + 1] + p[j + 2]) / 2, p: part(p.slice(j, j + 3)).p, side: p[j + 2] > p[j + 1] ? 1 : -1, m: p[j + 3], t: p[j + 4] }); } }
-    return { metro, on, runs, g: ["case", "main"].map(k => sv("path", { class: k + " own" + on, "data-line": n, style: c ? hues(c) : "--a:var(--tram);--b:var(--tram)" })) };
+    return { y, i, metro, on, runs, g: ["case", "main"].map(k => sv("path", { class: k + " own" + on, "data-line": n, style: c ? hues(c) : "--a:var(--tram);--b:var(--tram)" })) };
   });
   const beside = {}; for (const w of worn) for (const run of w.runs) for (const b of run) { const a = beside[b.s] ||= []; a.push([b, w]); }   // how many lines share each piece
   for (const l of Object.values(beside)) for (const [b] of l) b.n = new Set(l.filter(([q]) => Math.abs(q.c - b.c) < 8).map(q => q[1])).size;
@@ -532,7 +550,7 @@ function fitStrands(moving) {
   if (!worn) return; const s = view.s, r = wornAt ? s / wornAt : 9, slack = !moving ? 1.0001 : wearTime > 9 ? 1.2 : 1.03; if (r < slack && r > 1 / slack) return; const t0 = performance.now(), k = 1 / s, z = Math.log2(s / .045);
   const wm = Math.max(3.7, Math.min(6.4, 4.3 + .8 * z)), wt = Math.max(2.2, Math.min(4.4, 2.8 + .57 * z)), gap = Math.max(.5, Math.min(1.1, .6 + .15 * z)), pm = (wm + gap) * k / 2, pt = (wt + gap) * k / 2, tol = .45 * k;
   strandsM.style.setProperty("--w", wm + "px"); strandsT.style.setProperty("--w", wt + "px"); chosen.style.setProperty("--w", (line?.m === "metro" ? wm : wt) + "px");
-  for (const w of worn) { for (const run of w.runs) for (const b of run) b.sparse = sparse(b.p, tol); if (w.on) w.at = []; const d = w.runs.map(run => { strand.last = null; const q = strand(run, k, b => b.m * pm + b.t * pt); if (w.on && strand.last) w.at.push(strand.last); return q; }).join(""); for (const e of w.g) e.setAttribute("d", d); }
+  for (const w of worn) { for (const run of w.runs) for (const b of run) b.sparse = sparse(b.p, tol); w.at = []; const d = w.runs.map(run => { strand.last = null; const q = strand(run, k, b => b.m * pm + b.t * pt); if (strand.last) w.at.push(strand.last); return q; }).join(""); for (const e of w.g) e.setAttribute("d", d); }
   wornAt = s; wearTime = performance.now() - t0;
 }
 /* A stop of the chosen line lies on the line as it is drawn, beside the middle of the track. */
@@ -894,7 +912,7 @@ track.onpointermove = e => { const r = track.getBoundingClientRect(), x = e.clie
 track.onpointerdown = track.onpointerleave = hidePeek;
 
 /* ---------- tooltip on lines ---------- */
-const tip = $("#tip"); const hideTip = () => tip.hidden = true;
+const tip = $("#tip"); const hideTip = () => { tip.hidden = true; hint(null); };
 function showTip(x, y, lines) { tip.replaceChildren(...lines.filter(Boolean).map((t, i) => el(i ? "span" : "b", { textContent: t, style: i ? "display:block" : "" }))); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(6, Math.min(W - w - 6, x + 14))}px,${Math.max(6, y + 16 + h > H ? y - h - 12 : y + 16)}px)`; }
 function pick(px, py) {
   const [x, y] = toWorld(px, py), r = 11 / view.s; let best = null, bd = r * r;
@@ -903,7 +921,7 @@ function pick(px, py) {
   return best;
 }
 function hoverLine(e) {
-  const m = map.getBoundingClientRect(), px = e.clientX - m.left, py = e.clientY - m.top, s = pick(px, py); map.style.cursor = e.pointerType === "mouse" && pinNear(px, py, 13) ? "pointer" : ""; if (!s) { const q = trains?.tip(toWorld(px, py)); if (q) showTip(px, py, q); else hideTip(); return; }
+  const m = map.getBoundingClientRect(), px = e.clientX - m.left, py = e.clientY - m.top, s = pick(px, py), pin = pinNear(px, py, 13), on = pin ? [] : linesAt(px, py, 9); map.style.cursor = e.pointerType === "mouse" && (pin || on.length) ? "pointer" : ""; if (on.length) { hint(nextLine(on)); return showTip(px, py, [on.length > 1 && on.every(k => k.n) ? T.lineList(on.map(k => k.n)) : on.map(lineName).join(", "), s?.name]); } hint(null); if (!s) { const q = trains?.tip(toWorld(px, py)); if (q) showTip(px, py, q); else hideTip(); return; }
   const t = stateAt(s, year), op = s.op.findLast(([d]) => yr(d) <= year)?.[1], pause = s.sus.find(([a, b]) => yr(a) <= year && (!b || yr(b) >= year));
   showTip(px, py, [s.name, s.depot === 4 ? T.siding : s.depot === 3 ? T.loop : s.depot || t.yard ? T.depot : `${t.horse ? T.horse : MODE[t.mode]}, ${s.line}`, T.opened(fmtDate(s.open)) + (s.close ? T.closed(fmtDate(s.close)) : ""), t.live && op ? T.runBy(op) + (COLOR[t.co] ? ` (${T.company[t.co][0]})` : "") : null, pause ? T.paused(fmtDate(pause[0]), pause[1] ? fmtDate(pause[1]) : T.ongoing, pause[2]) : null, /low|guess/.test(s.conf) ? T.unsure : null]);
 }
@@ -970,8 +988,8 @@ map.addEventListener("pointermove", e => {
 });
 const wholeNetwork = () => { before = null; hideTip(); if (narrow.matches && sticky) { sticky = null; setFocus(null); } setFollow(true); followNetwork(true); };
 const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag");
-  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (pinTip(e)) onPin = true; else hoverLine(e); }
-  else if (e.type === "pointerup" && e.pointerType === "mouse" && !e.button && !moved && !ptr.size && !e.target.closest("button,a,#legend")) { const m = map.getBoundingClientRect(), v = pinNear(e.clientX - m.left, e.clientY - m.top, 13); if (v) { onPin = true; readEvent(v); } }
+  if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (pinTip(e)) onPin = true; else { const m = map.getBoundingClientRect(); if (clickLine(e.clientX - m.left, e.clientY - m.top, 16)) onPin = true; else hoverLine(e); } }
+  else if (e.type === "pointerup" && e.pointerType === "mouse" && !e.button && !moved && !ptr.size && !e.target.closest("button,a,#legend")) { const m = map.getBoundingClientRect(), v = pinNear(e.clientX - m.left, e.clientY - m.top, 13); if (v) { onPin = true; readEvent(v); } else if (clickLine(e.clientX - m.left, e.clientY - m.top, 9)) onPin = true; }
   else if (moved && !ptr.size && !follow && narrow.matches) { const b = boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })), t = fitTarget(b); if (view.s <= t.s * 1.05 && (b[3] - b[1]) * t.s <= H) wholeNetwork(); }   // phones have no buttons: zooming all the way out shows the whole network again
 };
 map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; hoverAt = null; hideTip(); });   // a finger leaves as soon as it is lifted: the box it opened stays until the next touch

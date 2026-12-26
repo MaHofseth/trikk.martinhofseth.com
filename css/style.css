@@ -159,8 +159,8 @@ a{color:var(--link)}
 .hi{display:none;stroke:var(--ink);stroke-width:15px} .seg.focus .hi{display:inline;opacity:.22}
 #net.focus .seg:not(.focus) .main,#net.focus .seg:not(.focus) .core{opacity:.25}
 /* one line picked: everything else steps back */
-#net.line>g>g:not(#route) .main,#net.line>g>g:not(#route) .core{opacity:.2} #net.line>g>g:not(#route) .halo{opacity:0;animation:none}
-#route .seg.tram{--w:5px} #route .seg.suburban{--w:7.8px} #route .seg.all{--w:5.4px} #route .seg.metro{--w:7px}
+#net.line>g>g:not(#route,#hint) :is(.main,.core){opacity:.2} #net.hint:not(.line)>g>g:not(#hint) :is(.main,.core){opacity:.4} .lines button.hint{background:var(--hover)} #net.line>g>g:not(#route) .halo{opacity:0;animation:none}
+:is(#route,#hint) .seg.tram{--w:5px} :is(#route,#hint) .seg.suburban{--w:7.8px} :is(#route,#hint) .seg.all{--w:5.4px} :is(#route,#hint) .seg.metro{--w:7px}
 /* the lines in their own colours, in the tab with the lines */
 .own{--c:var(--a);--t:var(--ta)} @media (prefers-color-scheme:dark){.own{--c:var(--b);--t:var(--tb)}} .num.own{background:var(--c);color:var(--t)}
 .strands .main{stroke:var(--c)} .strands .case{stroke-width:calc(var(--w) + 2.6px)} #net.focus .strands{opacity:.3}

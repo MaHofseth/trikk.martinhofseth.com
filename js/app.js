@@ -565,7 +565,6 @@ function setLine(l) {
   for (const b of document.querySelectorAll(".lines button")) { b.setAttribute("aria-pressed", sameLine(b.line, l)); const note = b.querySelector(".cut"); note.hidden = !(sameLine(b.line, l) && l.moved); if (!note.hidden) note.textContent = l.r.c ? T.cutLine : T.movedLine; }
   if (had && before && !l) document.querySelector(".lines button.last")?.focus({ preventScroll: true });
 }
-let wasFollowing = true;
 /* The whole route in view, below the box with its name. */
 function fitLine(parts) {
   const b = boundsOf(parts), pad = W < 620 ? .1 : .13, top = $("#picked").offsetHeight + 14, low = narrow.matches ? $("#step").offsetHeight + 14 : 0, box = cornerBox();
@@ -574,11 +573,11 @@ function fitLine(parts) {
 }
 function pickLine(l) {
   if (l && sameLine(l, line)) l = null; if (!l && !line) return;
-  if (l && !line) wasFollowing = before ? before.follow : follow; sticky = before = null; document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); setFocus(null); hideTip();
+  if (l) before = remember(); sticky = null; document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); setFocus(null); hideTip();
   for (const b of document.querySelectorAll(".lines button")) b.classList.toggle("last", sameLine(b.line, l || line));
   setLine(l); drawNetwork(); placed = []; callouts.replaceChildren();
   if (l) { const q = routeParts(); setFollow(false); if (q.length) flyTo(fitLine(q)); else paint(); if (narrow.matches) map.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); }
-  else if (wasFollowing) wholeNetwork(); else { paint(); layoutCallouts(); }
+  else goBack();
 }
 const pinned = y => eventsBy[y] || [];
 function pointAt(s, f) { let want = f * s.p.slice(1).reduce((n, p, i) => n + Math.sqrt(dist2(p, s.p[i])), 0); for (let i = 1; i < s.p.length; i++) { const d = Math.sqrt(dist2(s.p[i], s.p[i - 1])); if (want <= d) { const u = d ? want / d : 0; return [s.p[i - 1][0] + (s.p[i][0] - s.p[i - 1][0]) * u, s.p[i - 1][1] + (s.p[i][1] - s.p[i - 1][1]) * u]; } want -= d; } return s.p.at(-1); }
@@ -817,13 +816,13 @@ function drawCars() {
     })));
   });
 }
-let sticky = null, before = null;   // the chosen change, and how the map was before it was chosen (null when someone has moved the map since)
+let sticky = null, before = null;   // the chosen change, and how the map was before it or a line was chosen (null when someone has moved the map since)
 const remember = () => before || { ...(aim || view), follow };
 function goBack() { const b = before; before = null; if (!b) { paint(); layoutCallouts(); } else if (b.follow) wholeNetwork(); else flyTo({ x: b.x, y: b.y, s: b.s }); }
 function setFocus(ids) { if (line) ids = null; focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) { s.cls = null; for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); } trains?.focus(); if (lone() !== alone) layoutCallouts(); }
 function focusEvent(e, row) {
   if (narrow.matches) { tab("year"); scrollTo(0, 0); }
-  if (line) { setLine(null); setFollow(wasFollowing); drawNetwork(); }
+  if (line) { setLine(null); drawNetwork(); }
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (sticky === e) { sticky = null; setFocus(null); goBack(); return; }
   before = remember(); sticky = e; row.classList.add("on"); setFocus(e.segs); setFollow(false); const l = e.box ? [e] : e.segs.map(i => byId[i]).filter(Boolean);
   if (!l.length) return flyTo({ x: e.at[0], y: e.at[1], s: .3 }); const b = boundsOf(l), [x, y] = anchor(e); flyTo(fitTarget([Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], .24, .5));   // the number too, which can lie outside the stretches
@@ -917,8 +916,8 @@ function pinTip(e) {
 }
 /* ---------- year changes ---------- */
 function go(y, opt = {}) {
-  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); if (sticky && before?.follow) setFollow(true); sticky = before = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
-  const keep = line && lineNow(), inList = document.activeElement?.closest(".lines"); if (line && !keep) { setLine(null); setFollow(wasFollowing); } if (keep) line = keep;
+  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); if (sticky) { if (before?.follow) setFollow(true); before = null; } sticky = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
+  const keep = line && lineNow(), inList = document.activeElement?.closest(".lines"); if (line && !keep) { setLine(null); setFollow(!!before?.follow); } if (keep) line = keep; else before = null;
   drawNetwork(); drawPanel(); if (keep) { setLine(keep); if (inList) document.querySelector('.lines [aria-pressed="true"]')?.focus({ preventScroll: true }); } drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); for (const k of ["year", "cars"]) $("#view-" + k).scrollTop = 0; placed = []; callouts.replaceChildren();
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
@@ -935,8 +934,9 @@ timeline.addEventListener("pointerdown", e => {
 timeline.addEventListener("pointermove", e => { if (e.pointerId === finger) toFinger(e); });
 for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) timeline.addEventListener(k, e => { if (e.pointerId === finger) finger = null; });
 timeline.addEventListener("touchstart", e => { if (finger !== null && e.cancelable) e.preventDefault(); }, { passive: false });   // Safari: no going back a page when the finger starts at the edge, and no text selection
-/* A click anywhere else lets go of the chosen change, like a second click on it. Buttons, links and the change's own text keep it, and so does dragging. The map goes back to how it was before, unless it has been moved since. On #app, as Safari on iPhone sends no clicks from plain areas to the document. */
+/* A click anywhere else lets go of the chosen change or line, like a second click on it. Buttons, links, the timeline and the change's own text keep it, and so does dragging. The map goes back to how it was before, unless it has been moved since. On #app, as Safari on iPhone sends no clicks from plain areas to the document. */
 function unselect() {
+  if (line) { pickLine(null); return true; }
   if (!document.querySelector("#changes .ev.on,#rails .ev.on")) return false;
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (!sticky) return true;
   sticky = null; setFocus(null); hideTip();
@@ -944,8 +944,8 @@ function unselect() {
 }
 let pressAt = [0, 0], onPin = false;
 $("#app").addEventListener("pointerdown", e => { if (e.isPrimary) { pressAt = [e.clientX, e.clientY]; onPin = false; } }, true);
-$("#app").addEventListener("click", e => { if (onPin || Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 7 || e.target.closest("button,a,input,summary") || e.target.closest("#changes li,#rails li")?.querySelector(".ev.on")) return; unselect(); });
-addEventListener("keydown", e => { if (e.key === "Escape" && !line && !e.target.closest?.("dialog") && unselect()) return; if (e.key === "Escape" && line && !e.target.closest?.("dialog")) { pickLine(null); return; } if (e.target.closest?.("input,.tabs,dialog") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
+$("#app").addEventListener("click", e => { if (onPin || Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 7 || e.target.closest("button,a,input,summary,#time") || e.target.closest("#changes li,#rails li")?.querySelector(".ev.on")) return; unselect(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !e.target.closest?.("dialog") && unselect()) return; if (e.target.closest?.("input,.tabs,dialog") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "ArrowRight") go(year + 1); else if (e.key === "ArrowLeft") go(year - 1); });
 /* Safari on iPhone zooms on a double tap even with touch-action: manipulation. Stop the second tap, but let it still press what it hits. Two fingers still zoom. */
 let tapAt = 0, tapFrom = null;
 document.addEventListener("touchstart", e => { tapFrom = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
@@ -968,7 +968,7 @@ map.addEventListener("pointermove", e => {
   if (ptr.size === 1) { const dx = e.clientX - o[0], dy = e.clientY - o[1]; if (dx || dy) { cancelAnimationFrame(anim); aim = before = null; view.x -= dx / view.s; view.y -= dy / view.s; if (Math.abs(dx) + Math.abs(dy) > 1) setFollow(false); hideTip(); repaint(true); settled(); } ptr.set(e.pointerId, [e.clientX, e.clientY]); }
   else { ptr.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = map.getBoundingClientRect(); if (pinch) zoomAt((a[0] + b[0]) / 2 - m.left, (a[1] + b[1]) / 2 - m.top, d / pinch); pinch = d; }
 });
-const wholeNetwork = () => { before = null; hideTip(); if (narrow.matches && sticky) { sticky = null; setFocus(null); } setFollow(true); wasFollowing = true; followNetwork(true); };
+const wholeNetwork = () => { before = null; hideTip(); if (narrow.matches && sticky) { sticky = null; setFocus(null); } setFollow(true); followNetwork(true); };
 const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag");
   if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (pinTip(e)) onPin = true; else hoverLine(e); }
   else if (e.type === "pointerup" && e.pointerType === "mouse" && !e.button && !moved && !ptr.size && !e.target.closest("button,a,#legend")) { const m = map.getBoundingClientRect(), v = pinNear(e.clientX - m.left, e.clientY - m.top, 13); if (v) { onPin = true; readEvent(v); } }
@@ -992,11 +992,11 @@ narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); if
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 /* After a reload, or a change of language, the page opens where the reader was: the same tab, as far down, with the same line and the same piece of the map. It is kept for this browser tab only, and only for the same year. */
 const PLACE = "place"; let placeFound = false;
-const keepPlace = () => { if (!placeFound) return; try { sessionStorage.setItem(PLACE, JSON.stringify({ y: year, tab: open, top: $("#view-" + open).scrollTop, down: scrollY, line: line && [line.y, line.i], wide: wasFollowing, view: follow || sticky ? null : { ...(aim || view) } })); } catch { /* storage switched off */ } };
+const keepPlace = () => { if (!placeFound) return; try { sessionStorage.setItem(PLACE, JSON.stringify({ y: year, tab: open, top: $("#view-" + open).scrollTop, down: scrollY, line: line && [line.y, line.i], was: line && before, view: follow || sticky ? null : { ...(aim || view) } })); } catch { /* storage switched off */ } };
 function findPlace() {
   let q; try { q = JSON.parse(sessionStorage.getItem(PLACE)); } catch { /* storage switched off, or unreadable */ } if (!q || q.y !== year || !TABS.includes(q.tab)) return;
   if (q.tab !== "year") tab(q.tab);
-  const list = q.line && N.lines.find(l => l.y === q.line[0]), l = list?.l[q.line[1]] && listed(list, q.line[1]); if (l?.r) { setLine(l); wasFollowing = q.wide; drawNetwork(); }
+  const list = q.line && N.lines.find(l => l.y === q.line[0]), l = list?.l[q.line[1]] && listed(list, q.line[1]); if (l?.r) { setLine(l); before = q.was || null; drawNetwork(); }
   if (q.view && [q.view.x, q.view.y, q.view.s].every(Number.isFinite)) { cancelAnimationFrame(anim); aim = null; setFollow(false); Object.assign(view, { x: q.view.x, y: q.view.y, s: q.view.s }); }
   paint(); placed = []; layoutCallouts();
   const down = () => { if (open !== q.tab) return; $("#view-" + open).scrollTop = q.top; if (narrow.matches) scrollTo(0, q.down); }; down(); requestAnimationFrame(down); if (q.tab === "cars") need("cars").then(() => requestAnimationFrame(down), () => {});   // the pictures of the cars come a little later

@@ -78,11 +78,11 @@ const then = k => (trains?.grey(k) || H0[k] || []).filter(r => k === "sea" ? yea
 const [bx0, by0, bx1, by1] = N.box, FAR0 = -23950, FAR1 = 26170;   // the map, and how far north and south outside.js reaches. A tall window needs more height than the map has
 const toScreen = (x, y) => [(x - view.x) * view.s + W / 2, (y - view.y) * view.s + H / 2];
 const toWorld = (px, py) => [(px - W / 2) / view.s + view.x, (py - H / 2) / view.s + view.y];
-const minS = () => Math.max(W / (bx1 - bx0), H / (FAR1 - FAR0)), taller = (s, h = H) => h / s > by1 - by0;
+const minS = () => Math.max(W / (bx1 - bx0), H / (FAR1 - FAR0)), taller = (s, h = H) => h / s > by1 - by0 || cardRoom() > 0 && view.y - h / 2 / s < by0;
 function clampView() {
   view.s = Math.min(1.1, Math.max(minS(), view.s));
   const hw = W / 2 / view.s, hh = H / 2 / view.s;
-  view.x = Math.min(bx1 - hw, Math.max(bx0 + hw, view.x)); const a = by0 + hh, b = by1 - hh; view.y = Math.min(Math.max(a, b), FAR1 - hh, Math.max(Math.min(a, b), FAR0 + hh, view.y));   // never past the edge, or, when the window is taller than the map, all of the map in view
+  view.x = Math.min(bx1 - hw, Math.max(bx0 + hw, view.x)); const a = by0 + hh, b = by1 - hh; view.y = Math.min(Math.max(a, b), FAR1 - hh, Math.max(Math.min(a, b) - cardRoom() / view.s, FAR0 + hh, view.y));   // never past the edge (but for what the cards cover), or, when the window is taller than the map, all of the map in view
 }
 /* Woods and parks before 1970: wood = woods on the oldest sheets that show them, old = woods that have gone since [until, path], grown = woods that have come since [from, path], park = [from, path]. The file is fetched a little before it is needed. */
 let EARLY = null; const early = () => EARLY.old.filter(r => year < r.y).concat(EARLY.grown.filter(r => r.y <= year), EARLY.park.filter(r => r.y <= year));
@@ -372,18 +372,19 @@ function paint(moving = false) {
 const repaint = (moving = false) => { onlyMoving &&= moving; if (!raf) raf = requestAnimationFrame(() => { const m = onlyMoving; raf = 0; onlyMoving = true; paint(m); }); };
 
 function boundsOf(list) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const s of list) { if (s.box) { const q = s.box; a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]); continue; } for (const [x, y] of s.p) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } } return [a, b, c, d]; }
-function fitTarget(b, pad = W < 620 ? .06 : .13, maxS = .42) {
-  const w = Math.max(300, b[2] - b[0]), h = Math.max(300, b[3] - b[1]);
-  return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, s: Math.max(minS(), Math.min(maxS, W * (1 - 2 * pad) / w, H * (1 - 2 * pad) / h)) };
+function fitTarget(b, pad = W < 620 ? .06 : .13, maxS = .42, low = 0) {   // clear of the cards at the top on phones, and of the lowest part of the map (low)
+  const w = Math.max(300, b[2] - b[0]), h = Math.max(300, b[3] - b[1]), top = cardRoom(), s = Math.max(minS(), Math.min(maxS, W * (1 - 2 * pad) / w, (H - top - low) * (1 - 2 * pad) / h));
+  return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 - (top - low) / 2 / s, s };
 }
 /* What lies over the left side of the map: the legend in the lower corner or, when the panel is folded, the card with the year and the legend in the upper one. [width, height, upper corner?] */
 const cornerBox = () => { const up = folded(), box = $(up ? "#panel" : "#legend"); return narrow.matches || !box.offsetWidth ? null : [box.offsetWidth + 20, box.offsetHeight + 20, up]; };
 /* The whole network in view, clear of that box: moved a little, or a bit smaller when that is not enough. */
 /* Phones: do the buttons in the lower corner lie over part of the network in this view? */
 const underButtons = (list, v) => narrow.matches && ["#step", "#down"].some(k => { const b = $(k).getBoundingClientRect(), m = map.getBoundingClientRect(); return b.width && list.some(s => s.p.some(([x, y]) => { const X = (x - v.x) * v.s + W / 2 + m.left, Y = (y - v.y) * v.s + H / 2 + m.top; return X > b.left - 8 && X < b.right + 8 && Y > b.top - 8 && Y < b.bottom + 8; })); });
+const aboveStep = () => $("#step").offsetHeight + 14;
 function overview(list) {
   const t = fitTarget(boundsOf(list)), box = cornerBox();
-  if (!box) { if (!underButtons(list, t)) return t; const b = boundsOf(list), low = $("#step").offsetHeight + 14, s = Math.max(minS(), Math.min(t.s, (H - low) * .9 / (b[3] - b[1]))); return { x: t.x, y: t.y + low / 2 / s, s }; }
+  if (!box) { return underButtons(list, t) ? fitTarget(boundsOf(list), .05, t.s, aboveStep()) : t; }
   const b = boundsOf(list), lw = box[0] + 14, lh = box[1] + 14, up = box[2], pts = list.flatMap(s => s.p), M = 34; let best = null;   // in small windows: the place that hides the least
   for (const k of [1, .94, .88, .82, .76, .7, .64, .58, .52]) {
     const s = Math.max(minS(), t.s * k); best = null; const right = W / 2 - (b[2] - t.x) * s - M, free = up ? H / 2 - (b[3] - t.y) * s - M : H / 2 + (b[1] - t.y) * s - M, hidden = (dx, dy) => pts.filter(([x, y]) => { const v = (y - t.y) * s + H / 2; return (x - t.x) * s + W / 2 + dx < lw && (up ? v + dy < lh : v - dy > H - lh); }).length, ways = [];
@@ -403,7 +404,7 @@ function flyTo(t, ms = 650) {
 }
 function followNetwork(force) {
   const shown = segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }); if (!shown.length) return false;
-  const b = boundsOf(shown), t = overview(shown), [ax, ay] = toWorld(0, 0), [cx, cy] = toWorld(W, H);
+  const b = boundsOf(shown), t = overview(shown), top = cardRoom(), m = top && 12, [ax, ay] = toWorld(m, top + m), [cx, cy] = toWorld(W - m, H - m);
   const inside = b[0] > ax && b[1] > ay && b[2] < cx && b[3] < cy;
   if (!force && inside && t.s / view.s < 1.3 && !covered(shown)) return false;           // leave the camera alone for small changes
   flyTo(t); return true;
@@ -591,7 +592,7 @@ function fitLine(parts) {
 }
 function pickLine(l) {
   if (l && sameLine(l, line)) l = null; if (!l && !line) return;
-  if (l) before = remember(); sticky = null; document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); setFocus(null); hideTip();
+  if (l) before = remember(); sticky = reading = null; document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); setFocus(null); hideTip();
   for (const b of document.querySelectorAll(".lines button")) b.classList.toggle("last", sameLine(b.line, l || line));
   setLine(l); drawNetwork(); placed = []; callouts.replaceChildren();
   if (l) { const q = routeParts(); setFollow(false); if (q.length) flyTo(fitLine(q)); else paint(); if (narrow.matches) map.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); }
@@ -636,7 +637,7 @@ function drawOver(moving) {
     const cx = (x1 + x2) / 2 - (y2 - y1) * .3, cy = (y1 + y2) / 2 + (x2 - x1) * .3; add("path", { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, style: "fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round" });
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
-  const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 118, H - 70, 118, 70], ...(open === "lines" ? [W < 370 ? [0, H - 76, 56, 76] : [W - 173, H - 70, 60, 70]] : [])] : [[W - 172, 0, 172, 54], creditBox(moving), ...(folded() ? [[0, 0, sizeOf("#panel", moving)[0] + 18, sizeOf("#panel", moving)[1] + 18]] : [[0, H - sizeOf("#legend", moving)[1] - 16, sizeOf("#legend", moving)[0] + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
+  const spots = pinSpots(), used = [...narrow.matches ? [...cardRoom() ? [[0, 0, W, cardRoom()]] : [], [0, H - 22, 215, 22], [W - 118, H - 70, 118, 70], ...(open === "lines" ? [W < 370 ? [0, H - 76, 56, 76] : [W - 173, H - 70, 60, 70]] : [])] : [[W - 172, 0, 172, 54], creditBox(moving), ...(folded() ? [[0, 0, sizeOf("#panel", moving)[0] + 18, sizeOf("#panel", moving)[1] + 18]] : [[0, H - sizeOf("#legend", moving)[1] - 16, sizeOf("#legend", moving)[0] + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { q.at = onLine(q.p); const [x, y] = toScreen(...q.at); used.push([x - 5, y - 5, 10, 10]); }
   const crowd = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
@@ -664,10 +665,10 @@ function showNotes(on, save) {
   notes = on; $("#notes").setAttribute("aria-pressed", on);
   if (save) { layoutCallouts(); try { localStorage.setItem("notes", on ? 1 : 0); } catch { /* storage switched off */ } }
 }
-/* Phones have room for one box only: the change the reader has picked. It is shown on every screen, also when the boxes are switched off. */
+/* The change the reader has picked has its box also when the boxes are switched off. Phones have no boxes: the text is on the card at the top. */
 function layoutCallouts() {
   if (stage.style.transform) paint();
-  const was = placed.find(q => q.pin.e === lone()); alone = lone(); callouts.replaceChildren(); placed = []; drawOver(); if (!sticky && (narrow.matches || !notes)) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
+  const was = placed.find(q => q.pin.e === lone()); alone = lone(); callouts.replaceChildren(); placed = []; drawOver(); if (narrow.matches ? !sticky?.rail : !sticky && !notes) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
   const spots = pinSpots(), pins = spots.map(({ p, x, y }) => ({ ...p, pin: p, q: [x, y] })).filter(p => p.q[0] > 0 && p.q[1] > 0 && p.q[0] < W && p.q[1] < H && seen(p) && (p.e === sticky || notes && !narrow.matches)).sort((a, b) => (b.e === sticky) - (a.e === sticky) || !!a.e.rail - !!b.e.rail || b.e.imp - a.e.imp || a.e.n - b.e.n).slice(0, max).filter((p, i, l) => !p.e.rail || l.slice(0, i).filter(q => q.e.rail).length < 3);
   const crowd = netPts();
   const no = [narrow.matches ? [W - 118, H - 70, 118, 70] : [W - 176, 0, 176, 58], narrow.matches ? [0, H - 22, W, 40] : folded() ? [0, 0, $("#panel").offsetWidth + 24, $("#panel").offsetHeight + 24] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400], ...narrow.matches ? [] : [creditBox()]], boxes = [];
@@ -844,26 +845,30 @@ function drawCars() {
 let sticky = null, before = null;   // the chosen change, and how the map was before it or a line was chosen (null when someone has moved the map since)
 const remember = () => before || { ...(aim || view), follow };
 function goBack() { const b = before; before = null; if (!b) { paint(); layoutCallouts(); } else if (b.follow) wholeNetwork(); else flyTo({ x: b.x, y: b.y, s: b.s }); }
-function setFocus(ids) { if (line) ids = null; focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) { s.cls = null; for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); } trains?.focus(); if (lone() !== alone) layoutCallouts(); }
+function setFocus(ids) { if (line) ids = null; focusIds = ids?.length ? new Set(ids) : null; $("#net").classList.toggle("focus", !!focusIds); for (const s of segs) { s.cls = null; for (const g of [s.u, s.g, s.c]) g.classList.toggle("focus", !!focusIds?.has(s.id)); } trains?.focus(); markCards(); if (lone() !== alone) layoutCallouts(); }
 function focusEvent(e, row) {
   if (narrow.matches) { tab("year"); scrollTo(0, 0); }
   if (line) { setLine(null); drawNetwork(); }
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (sticky === e) { sticky = null; setFocus(null); goBack(); return; }
-  before = remember(); sticky = e; row.classList.add("on"); setFocus(e.segs); setFollow(false); const l = e.box ? [e] : e.segs.map(i => byId[i]).filter(Boolean);
-  if (!l.length) return flyTo({ x: e.at[0], y: e.at[1], s: .3 }); const b = boundsOf(l), [x, y] = anchor(e); flyTo(fitTarget([Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], .24, .5));   // the number too, which can lie outside the stretches
+  before = remember(); sticky = e; row.classList.add("on"); setFocus(e.segs); setFollow(false); flyToEvent(e);
 }
-/* From the map to the text: a click on a box or its number opens the change in the list and marks it like a click there. The map stays where it is. Phones have the list in a tab of its own. */
+function flyToEvent(e) {
+  const l = e.box ? [e] : e.segs.map(i => byId[i]).filter(Boolean);
+  if (!l.length) return flyTo({ x: e.at[0], y: e.at[1] - cardRoom() / 2 / .3, s: .3 }); const b = boundsOf(l), [x, y] = anchor(e), all = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], t = fitTarget(all, .24, .5); flyTo(underButtons([...l.filter(s => s.p), { p: [[x, y]] }], t) ? fitTarget(all, .16, t.s, aboveStep()) : t);   // the number too, which can lie outside the stretches
+}
+/* From the map to the text: a click on a box or its number opens the change in the list and marks it like a click there. The map stays where it is. Phones have cards instead. */
 const rowOf = e => e.row || $("#changes").children[pinned(year).indexOf(e)].firstElementChild;
 function readEvent(e) {
+  if (narrow.matches && !e.rail) { if (sticky !== e) focusEvent(e, rowOf(e)); else if (reading !== e) tapCard(hand.find(c => c.q === e)); return; }   // the first tap finds the card, the next one opens it
   if (folded()) fold(false); picked = null; if (line) { setLine(null); setFollow(false); drawNetwork(); } tab(narrow.matches ? "all" : "year"); const row = rowOf(e), li = row.closest("li");
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); sticky = e; row.classList.add("on"); setFocus(e.segs); if (row.getAttribute("aria-expanded") === "false") row.click();
   li.scrollIntoView({ block: li.offsetHeight > innerHeight * .6 ? "start" : "center", behavior: calm.matches ? "auto" : "smooth" });
 }
-/* From the list of all changes: the year, the place on the map and the text. A change without a place opens its text, which phones have in this same tab. */
+/* From the list of all changes: the year, the place on the map and the text. A change without a place opens its text. */
 function showEvent(e, y, from) {
   picked = { y, from, top: from.getBoundingClientRect().top };
-  const stay = narrow.matches && !e.n; if (!stay) tab("year"); if (line) pickLine(null); const was = remember(); go(y); sticky = null; before = was; const row = rowOf(e);
-  if (e.n) focusEvent(e, row); else { goBack(); document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (!stay) row.classList.add("on"); else if (row.getAttribute("aria-expanded") === "false") row.click(); }
+  tab("year"); if (line) pickLine(null); const was = remember(); go(y); sticky = null; before = was; const row = rowOf(e);
+  if (e.n) focusEvent(e, row); else { goBack(); document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); const c = narrow.matches && hand.find(c => c.q === e); if (c) { reading = null; setFocus(null); tapCard(c); } else row.classList.add("on"); }
   if (narrow.matches) scrollTo(0, 0); else row.scrollIntoView({ block: "nearest" });
 }
 function buildAll() {
@@ -881,7 +886,7 @@ function fillTab() {
 }
 const TABS = ["year", "lines", "cars", "all", "about"];
 let aboutAt = 0, picked = null;   // phones: how far down "Om" was read, and the change that was last picked in the list, with its height in the window
-function tab(id) { hideTip(); const again = id === open, wasLines = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if ((id === "lines") !== wasLines) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
+function tab(id) { hideTip(); const again = id === open, wasLines = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if (id === "year") deal(); if (narrow.matches && follow && (id === "lines") !== wasLines) requestAnimationFrame(() => { if (follow) followNetwork(); }); if ((id === "lines") !== wasLines) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
 for (const k of TABS) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + o.length) % o.length]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Two groups: what the lines are, and what happened to them. */
@@ -938,13 +943,67 @@ const pinNear = (px, py, r) => pinSpots().filter(q => seen(q.p)).map(q => [Math.
 /* Phones: a tap on a number tells what happened there. */
 function pinTip(e) {
   const m = map.getBoundingClientRect(), px = e.clientX - m.left, py = e.clientY - m.top, v = pinNear(px, py, 22); if (!v) return false;
+  if (narrow.matches && !v.rail) { readEvent(v); return true; }   // to its card
   showTip(px, py, [v.title, `${VERB[v.type] || T.event} · ${fmtDate(v.date)}`, v.text]); return true;
 }
+/* Phones: what happened in the year, as cards over the top of the map: the changes with the numbers they have on the map, then the other facts. To swipe to a card chooses that change, as in the list on wide screens. A tap also opens the text. All cards are one height, and that height is kept free also when there are none, so the map lies still between years. */
+const cards = $("#cards"), deck = cards.firstElementChild; let hand = [], dealt = null, dealing = 0, cardAt = 0, reading = null, readTo = 0, cardRow = 0, rowFor = "", swiped = false, touched = false, resting = 0;   // reading: what the open card is about, readTo: how far down it goes
+/* How much of the top of the map the cards cover. */
+function cardRoom() {
+  if (!narrow.matches || open === "lines") return 0;
+  if (rowFor !== W + "x" + H) { rowFor = W + "x" + H; cardRow = parseFloat(css("--cards")) || 0; deck.style.setProperty("--most", Math.round(H * .6) + "px"); }
+  return sticky && reading === sticky ? readTo : cardRow;
+}
+function deal(later) {   // later: while the finger is on the timeline the cards are only faded out, and made when the year rests
+  if (!narrow.matches || open !== "year") return; clearTimeout(dealing); if (dealt === year) { deck.scrollLeft = cardLeft(cardAt); return; }
+  if (later) { deck.classList.add("wait"); dealing = setTimeout(() => deal(), 160); return; }
+  const list = pinned(year), facts = N.notes.filter(n => n.from <= year && year <= n.to); dealt = year; reading = null; swiped = false; cardAt = 0; if (deck.scrollLeft) deck.scrollLeft = 0;
+  hand = [...list, ...facts].map((q, i) => cardOf(q, i, !list.length)); deck.replaceChildren(...hand.map(c => c.box)); cards.setAttribute("aria-label", (list.length ? T.changed : T.unchanged)(year)); deck.classList.remove("wait"); if (sticky) markCards();
+}
+function cardOf(q, i, quiet) {
+  const when = "from" in q ? quiet ? T.noneKnown : T.also(year) : [VERB[q.type] || T.event, fmtDate(q.date).replace(/ ?\d{4}$/, "")].filter(Boolean).join(" · "), photo = photoButton("from" in q ? q.photo : q.id, q.title);
+  const head = el("button", { "aria-expanded": false, "aria-controls": "card" + i, onclick: () => tapCard(c) }, el("span", { className: "pin " + (q.n ? q.kind || "" : "n"), textContent: q.n || "·" }), el("span", {}, el("span", { className: "t", textContent: q.title }), el("span", { className: "d", textContent: when })));
+  const more = el("div", { className: "more", id: "card" + i, hidden: true }, q.from < q.to ? el("div", { className: "d", textContent: `${q.from}–${q.to}` }) : null, el("p", { textContent: q.text }), photo, q.src.length ? el("div", { className: "src" }, T.cites, ...q.src.flatMap(([n, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }), " "])) : null);
+  const c = { q, head, more, box: el("div", { className: "card " + (q.kind || "") }, head, more) }; return c;
+}
+/* Shows which card is chosen and which is open. */
+function markCards() {
+  if (reading && reading !== sticky && (sticky || reading.n)) reading = null;
+  for (const c of hand) {
+    const on = !!sticky && c.q === sticky, up = c.q === reading, was = !c.more.hidden; c.box.classList.toggle("on", on); if (on) c.head.setAttribute("aria-current", "true"); else c.head.removeAttribute("aria-current");
+    if (up === was) continue; const low = c.box.offsetHeight; c.more.hidden = !up; c.head.setAttribute("aria-expanded", up); if (!up) continue;
+    c.more.scrollTop = 0; c.more.classList.toggle("long", c.more.scrollHeight > c.more.clientHeight + 1); readTo = c.box.offsetTop + c.box.offsetHeight;
+    if (!calm.matches) c.box.animate([{ clipPath: `inset(-20px -20px ${c.box.offsetHeight - low}px)` }, { clipPath: "inset(-20px)" }], { duration: 180, easing: "ease-out" });
+  }
+  const i = hand.findIndex(c => c.q === (sticky || reading)); if (i >= 0) toCard(i);
+}
+const cardLeft = i => hand[i] ? Math.min(deck.scrollWidth - deck.clientWidth, hand[i].box.offsetLeft - hand[0].box.offsetLeft) : 0;
+const toCard = i => { swiped = false; if (i === cardAt) return; cardAt = i; deck.scrollTo({ left: cardLeft(i), behavior: calm.matches ? "auto" : "smooth" }); };
+function chooseCard(c) { if (c.q.n) { if (sticky !== c.q) focusEvent(c.q, rowOf(c.q)); } else if (sticky || line || reading && reading !== c.q) unselect(); }   // no number: no place on the map to fly to
+function tapCard(c) {
+  const q = c.q; if (reading === q) { unselect(); return; }
+  if (!q.n) { if (sticky || line) unselect(); reading = q; markCards(); return; }
+  reading = q; if (sticky !== q) return focusEvent(q, rowOf(q)); markCards(); if (before) flyToEvent(q);   // chosen already: the map moves clear of the open card, unless the reader has moved it
+}
+/* A swipe counts when the finger is lifted and the cards have come to rest. */
+const cardsRest = () => { clearTimeout(resting); resting = setTimeout(() => {
+  if (touched || !hand.length || !deck.clientWidth) return; const was = cardAt, off = i => Math.abs(cardLeft(i) - deck.scrollLeft); hand.forEach((_, i) => { if (off(i) < off(cardAt)) cardAt = i; });
+  if (swiped && cardAt !== was) chooseCard(hand[cardAt]);
+}, 90); };
+deck.addEventListener("scroll", cardsRest, { passive: true }); deck.addEventListener("wheel", () => swiped = true, { passive: true });
+deck.addEventListener("touchstart", () => { swiped = touched = true; }, { passive: true }); for (const k of ["touchend", "touchcancel"]) deck.addEventListener(k, e => { touched = e.touches.length > 0; cardsRest(); }, { passive: true });
+deck.addEventListener("click", e => { if (onPin && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);   // the tap was on a number, and the card has just opened under the finger
+deck.addEventListener("click", e => { const box = e.target.closest(".card"); e.stopPropagation(); if (!box) unselect(); else if (!e.target.closest("button,a") && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) < 8) tapCard(hand.find(c => c.box === box)); });   // beside the cards it lets go, like a click on the map
+deck.addEventListener("keydown", e => {   // the arrow keys go from card to card here, and not from year to year
+  const n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0, i = hand.findIndex(c => c.box.contains(e.target)); if (!n || i < 0 || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault(); e.stopPropagation(); const c = hand[i + n]; if (!c) return; chooseCard(c); toCard(i + n); c.head.focus({ preventScroll: true });
+});
+
 /* ---------- year changes ---------- */
 function go(y, opt = {}) {
   y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); if (sticky) { if (before?.follow) setFollow(true); before = null; } sticky = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
   const keep = line && lineNow(), inList = document.activeElement?.closest(".lines"); if (line && !keep) { setLine(null); setFollow(!!before?.follow); } if (keep) line = keep; else before = null;
-  drawNetwork(); drawPanel(); if (keep) { setLine(keep); if (inList) document.querySelector('.lines [aria-pressed="true"]')?.focus({ preventScroll: true }); } drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); for (const k of ["year", "cars"]) $("#view-" + k).scrollTop = 0; placed = []; callouts.replaceChildren();
+  drawNetwork(); drawPanel(); if (keep) { setLine(keep); if (inList) document.querySelector('.lines [aria-pressed="true"]')?.focus({ preventScroll: true }); } drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); for (const k of ["year", "cars"]) $("#view-" + k).scrollTop = 0; placed = []; callouts.replaceChildren(); dealt = null; deal(opt.drag);
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
   clearTimeout(go.h); go.h = setTimeout(() => history.replaceState(null, "", "#" + y), 250);
 }
@@ -962,6 +1021,7 @@ for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) timeline.a
 timeline.addEventListener("touchstart", e => { if (finger !== null && e.cancelable) e.preventDefault(); }, { passive: false });   // Safari: no going back a page when the finger starts at the edge, and no text selection
 /* A click anywhere else lets go of the chosen change or line, like a second click on it. Buttons, links, the timeline and the change's own text keep it, and so does dragging. The map goes back to how it was before, unless it has been moved since. On #app, as Safari on iPhone sends no clicks from plain areas to the document. */
 function unselect() {
+  if (reading && !sticky && !line) { reading = null; markCards(); return true; }
   if (line) { pickLine(null); return true; }
   if (!document.querySelector("#changes .ev.on,#rails .ev.on")) return false;
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); if (!sticky) return true;
@@ -1009,12 +1069,12 @@ new ResizeObserver(drawBars).observe(track);
 try { fold(localStorage.getItem("folded") === "1"); showNotes(localStorage.getItem("notes") !== "0"); } catch { fold(false); showNotes(true); }
 readColors(); W = map.clientWidth; H = map.clientHeight;
 const arrange = () => { placeLegend();
-  /* On phones "Året" is only the map and the timeline: figures and legend go to "Linjer", the changes of the year to "Endringer". */
+  /* On phones "Året" is only the map and the timeline: figures and legend go to "Linjer", the changes of the year to the cards on the map. "Endringer" is the list of all years. */
   $("#tab-year").textContent = narrow.matches ? T.tabMap : T.tabYear;   // on phones this tab is only the map
   if (narrow.matches) { $("#view-lines").before($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
   else $(".top").append($(".lang")), $("#view-year").append(...["totals", "changes-title", "changes", "quiet", "loops", "more", "key"].map(k => $("#" + k)));
 };
-narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();
+narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); dealt = null; deal(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 /* After a reload, or a change of language, the page opens where the reader was: the same tab, as far down, with the same line and the same piece of the map. It is kept for this browser tab only, and only for the same year. */
 const PLACE = "place"; let placeFound = false;
@@ -1042,6 +1102,6 @@ if (/^(localhost|127\.0\.0\.1|100\.\d+\.\d+\.\d+)$/.test(location.hostname)) {
   const run = () => { r.textContent = "Trains: " + (wanted ? "on" : "off"); if (wanted && !window.TRAINS) return need("trains").then(run, () => { r.textContent = "Trains: no file"; }); if (!!trains === wanted) return;
     const chosen = sticky?.rail; if (chosen) { sticky = null; setFocus(null); } trains?.off(); trains = wanted ? ready ||= window.TRAINS.make({ sv, el, $, T, H0, shape, world, narrow, swatch, km, fmtDate, showEvent, get scale() { return view.s; }, rows: (...q) => drawPanel.rows(...q), get year() { return year; }, get past() { return past; }, get focusIds() { return focusIds; } }) : null; trains?.on();
     if (picked && !picked.from.isConnected) picked = null; hideTip(); drawNetwork(); drawLegend(); drawBars(); pic = null; repaint(); if (chosen) goBack(); else if (!aim) layoutCallouts(); };
-  r.onclick = () => { wanted = !wanted; sessionStorage.setItem("test-trains", wanted ? 1 : 0); run(); }; $("#map").append(el("div", { style: "position:absolute;z-index:5;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px" }, b, r)); for (const q of [b, r]) q.style.cssText += ";position:static;transform:none;padding:6px 9px;font-size:12px;white-space:nowrap"; run();   // one row, so they cover little of the map
+  r.onclick = () => { wanted = !wanted; sessionStorage.setItem("test-trains", wanted ? 1 : 0); run(); }; $("#map").append(el("div", { style: "position:absolute;z-index:2;top:calc(var(--cards,4px) + 8px);left:50%;transform:translateX(-50%);display:flex;gap:6px" }, b, r)); for (const q of [b, r]) q.style.cssText += ";position:static;transform:none;padding:6px 9px;font-size:12px;white-space:nowrap"; run();   // one row, so they cover little of the map
 }
 })();

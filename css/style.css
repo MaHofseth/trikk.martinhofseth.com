@@ -164,7 +164,7 @@ a{color:var(--link)}
 /* the lines in their own colours, in the tab with the lines */
 .own{--c:var(--a);--t:var(--ta)} @media (prefers-color-scheme:dark){.own{--c:var(--b);--t:var(--tb)}} .num.own{background:var(--c);color:var(--t)}
 .strands .main{stroke:var(--c)} .strands .case{stroke-width:calc(var(--w) + 2.6px)} #net.focus .strands{opacity:.3}
-.seg.live.plain{--w:1.6px} .seg.live.plain .main{stroke:var(--ink2);opacity:.6} .seg.live.plain .core,.seg.live.covered :is(.main,.case),#net .seg.aside{display:none}
+.seg.live.plain{--w:1.6px} .seg.live.plain .main{stroke:var(--ink2);opacity:.6} .seg.live.plain .core,.seg.live.covered :is(.main,.case),#net .seg.aside,#app[data-tab=lines] #net :is(.seg.gone,.seg.ghost,.halo){display:none}
 #net.line>g>g:not(#route) :is(.main,.core).on{opacity:1} .strands .main.on{stroke-width:calc(var(--w) + 1.2px)} .strands .case.on{stroke-width:calc(var(--w) + 4px)}
 #legend .badges{display:flex;flex-wrap:wrap;gap:4px;max-width:180px;margin:3px 0 1px} #legend .num{height:17px;min-width:22px;padding:0 3px;font-size:11px} .hue{margin-top:14px} @media (max-width:369px){#legend .badges{max-width:110px}}
 #totals.own-metro{--metro:var(--ink2)} #totals.own-tram{--tram:var(--ink2);--suburban:var(--ink2)}   /* phones show the kilometres in this tab too */

@@ -432,9 +432,8 @@ function drawNetwork() {
   glowing = segs.filter(s => /\b(new|conv|stopped)\b/.test(s.cls));
   const live = segs.filter(s => st.get(s).live), added = segs.filter(s => st.get(s).isNew), gone = segs.filter(s => st.get(s).gone);
   marks = { arrows: [], pins: [], swaps: [], ends: lineEnds(live.filter(s => !st.get(s).susp && !s.depot)).concat(live.filter(s => s.depot === 1 && !aside(s, st.get(s))).map(s => ({ p: s.p.at(-1), n: s.ends[1], s }))) };
-  for (const s of oneWayNew(year)) marks.arrows.push(s);
-  const list = pinned(year);
-  list.forEach(e => { if (e.n) { const p = anchor(e); marks.pins.push({ e, x: p[0], y: p[1] }); } }); if (trains) marks.pins.push(...trains.pins());
+  const list = open === "lines" ? [] : pinned(year); if (open !== "lines") for (const s of oneWayNew(year)) marks.arrows.push(s);   // the tab with the lines has no notes about the year's changes, except those on the chosen line: see drawRoute()
+  list.forEach(e => { if (e.n) { const p = anchor(e); marks.pins.push({ e, x: p[0], y: p[1] }); } }); if (trains && open !== "lines") marks.pins.push(...trains.pins());
   for (const e of list) { const o = e.segs.map(i => byId[i]).filter(Boolean), a = o.filter(s => s.yc === year), b = o.filter(s => s.yo === year); if (e.type === "reroute" && a.length && b.length) marks.swaps.push([mid(a), mid(b)]); }
   if (line) drawRoute();
   if (year === lastDrawn) return; lastDrawn = year;
@@ -452,11 +451,16 @@ function part([i, a, b]) {
 /* Track that has closed since an older list was made is left out. */
 const still = s => { const t = stateAt(s, year); return line.y === year || (t.live && !t.susp); };
 const routeParts = () => [...line.r.o, ...(line.r.b || [])].map(part).filter(q => still(q.s));
+/* The year's changes on the track the chosen line uses, each with its number at a place on the line. */
+function pinsOn(parts) {
+  const on = new Set(parts.map(q => q.s)), by = p => parts.some(q => q.p.some((b, i) => i && segDist2(p[0], p[1], q.p[i - 1], b) < 60 * 60));
+  return pinned(year).filter(e => e.n).map(e => { const l = e.segs.map(i => byId[i]).filter(s => on.has(s)); if (!l.length) return null; let p = anchor(e); if (!by(p)) p = mid(l); return { e, x: p[0], y: p[1] }; }).filter(Boolean);
+}
 function drawRoute() {
   const groups = [sv("g"), sv("g"), sv("g")], out = line.r.o.map(part), end = (q, p, n) => q.filter(x => still(x.s)).map(x => ({ p, n: word(n), s: { len: 1e6 } }));
   for (const { s, p } of routeParts()) { const t = stateAt(s, year), d = "M" + p.map(q => q.join(" ")).join("L"); ["case", "main", "core"].forEach((k, i) => groups[i].append(sv("g", { class: ["seg live", t.mode, t.co, t.horse && "horse"].filter(Boolean).join(" ") }, sv("path", { d, class: k })))); }
-  route.replaceChildren(...groups);
-  const ends = [...end([out[0]], out[0].p[0], line.a), ...(line.a === line.b ? [] : end([out.at(-1)], out.at(-1).p.at(-1), line.b))]; marks = { arrows: [], pins: [], swaps: [], ends };
+  route.replaceChildren(...groups); if (world.lastChild !== chosen) world.append(route, chosen);
+  const ends = [...end([out[0]], out[0].p[0], line.a), ...(line.a === line.b ? [] : end([out.at(-1)], out.at(-1).p.at(-1), line.b)), ...(line.r.d || []).map(([k, m]) => ({ p: part([k, m, m + 1]).p[0], n: "", s: { len: 0 } }))]; marks = { arrows: [], pins: open === "lines" ? pinsOn(routeParts()) : [], swaps: [], ends };
 }
 /* ---------- the lines in their own colours ---------- */
 /* In the tab with the lines the map is like the official ones: each line in its own colour, side by side where they share a track. Metro lines are thicker, and without the white stripe, which would make the colours pale. N.colours has the colours by period, and N.strands which lines ran and how far each lies to the right of its track, in half strands of metro and half strands of tram (tools/strands.py). Before the first map with colours, and in the other tabs, nothing of this shows. */
@@ -464,6 +468,7 @@ const coloursOf = m => N.colours[m === "metro" ? "metro" : "tram"].findLast(q =>
 const hues = c => `--a:${c[0]};--b:${c[1]};--ta:${c[2]};--tb:${c[3]}`;
 const badge = (n, m, plain) => { const c = coloursOf(m)?.[n]; return el("span", { className: "num " + (c ? "own" : plain), style: c ? hues(c) : "", textContent: n || "·" }); };
 const strandsM = sv("g", { class: "strands" }), strandsT = sv("g", { class: "strands" }); metroCores.after(strandsM); street.after(strandsT);
+const chosen = sv("g", { class: "strands" }); world.append(chosen);   // the chosen line, above everything else
 let worn = null, wornKey = "", wornAt = 0, wearTime = 0, full = new Set();   // worn: the lines drawn now. full: stretches that a line covers from end to end
 /* The tab with the lines shows only where the lines go: no side tracks or loops, and from the first map with colours no other track without a line either. What opened that year stays, as the lists of lines can be from the year before. */
 const aside = (s, t) => open === "lines" && t.live && (t.side || t.yard || plain(s, t) && !full.has(s) && !t.isNew);
@@ -471,14 +476,17 @@ const plain = (s, t) => dressed("tram") || dressed("metro") && (t.mode === "metr
 function wear() {
   const set = dressed("metro") ? N.strands.findLast(q => q.y <= year) : null, open_ = (s, y) => { const t = stateAt(s, year); return y === year || (t.live && !t.susp); };
   for (const m of ["metro", "tram"]) $("#totals").classList.toggle("own-" + m, dressed(m));
-  route.style.display = set && line && dressed(line.m) ? "none" : ""; if (!set) { if (worn) { worn = null; wornKey = ""; full = new Set(); strandsM.replaceChildren(); strandsT.replaceChildren(); } return; }
+  route.style.display = set && line && dressed(line.m) ? "none" : ""; if (!set) { if (worn) { worn = null; wornKey = ""; full = new Set(); for (const g of [strandsM, strandsT, chosen]) g.replaceChildren(); } return; }
   const colours = [coloursOf("metro"), coloursOf("tram")], key = [set.y, ...["metro", "tram"].map(k => N.colours[k].findLastIndex(q => q[0] <= year)), line ? line.y + "/" + line.i : "", ...set.l.flatMap(([y, , ...paths]) => y === year ? "" : paths.flatMap(p => p.filter((_, j) => j % 5 === 0 && !open_(segs[p[j]], y))))].join();
   if (key === wornKey) return; wornKey = key; wornAt = 0; full = new Set(); worn = set.l.map(([y, i, ...paths]) => {
     const [n, m, , , , r] = N.lines.find(l => l.y === y).l[i], metro = m === "metro", c = colours[metro ? 0 : 1]?.[n], on = line && line.y === y && line.i === i ? " on" : ""; for (const [k, , b] of [...r.o, ...(r.b || [])]) if (b === undefined && open_(segs[k], y)) full.add(segs[k]);
-    const runs = []; for (const p of paths) { let run = null; for (let j = 0; j < p.length; j += 5) if (!open_(segs[p[j]], y)) run = null; else { if (!run) runs.push(run = []); run.push({ p: part(p.slice(j, j + 3)).p, side: p[j + 2] > p[j + 1] ? 1 : -1, m: p[j + 3], t: p[j + 4] }); } }
+    const runs = []; for (const p of paths) { let run = null; for (let j = 0; j < p.length; j += 5) if (!open_(segs[p[j]], y)) run = null; else { if (!run) runs.push(run = []); run.push({ s: p[j], c: (p[j + 1] + p[j + 2]) / 2, p: part(p.slice(j, j + 3)).p, side: p[j + 2] > p[j + 1] ? 1 : -1, m: p[j + 3], t: p[j + 4] }); } }
     return { metro, on, runs, g: ["case", "main"].map(k => sv("path", { class: k + " own" + on, "data-line": n, style: c ? hues(c) : "--a:var(--tram);--b:var(--tram)" })) };
   });
-  for (const [g, metro] of [[strandsM, true], [strandsT, false]]) { const l = worn.filter(w => w.metro === metro); g.replaceChildren(...["", " on"].flatMap(on => [0, 1].flatMap(k => l.filter(w => w.on === on).map(w => w.g[k]).filter(Boolean)))); }   // the chosen line on top
+  const beside = {}; for (const w of worn) for (const run of w.runs) for (const b of run) { const a = beside[b.s] ||= []; a.push([b, w]); }   // how many lines share each piece
+  for (const l of Object.values(beside)) for (const [b] of l) b.n = new Set(l.filter(([q]) => Math.abs(q.c - b.c) < 8).map(q => q[1])).size;
+  for (const [g, metro] of [[strandsM, true], [strandsT, false]]) { const l = worn.filter(w => w.metro === metro && !w.on); g.replaceChildren(...[0, 1].flatMap(k => l.map(w => w.g[k]))); }
+  chosen.replaceChildren(...worn.filter(w => w.on).flatMap(w => w.g)); if (line && world.lastChild !== chosen) world.append(route, chosen);   // the railways for testing are added later
 }
 /* Points that matter at this scale: what lies less than half a pixel off a straight line is left out. */
 function sparse(p, tol) {
@@ -486,22 +494,23 @@ function sparse(p, tol) {
   while (todo.length) { const [a, b] = todo.pop(); let far = 0, at = 0; for (let i = a + 1; i < b; i++) { const d = segDist2(p[i][0], p[i][1], p[a], p[b]); if (d > far) { far = d; at = i; } } if (far > tol * tol) { keep[at] = 1; todo.push([a, at], [at, b]); } }
   return p.filter((_, i) => keep[i]);
 }
-/* One line beside its tracks. k: metres in a pixel, wide(piece): metres to the right. The distance changes evenly over a few pixels where lines come or go. */
+/* One line beside its tracks. k: metres in a pixel, wide(piece): metres to the right. Where other lines join or leave, the line moves over little by little on the side where it has fewer beside it, so that it runs straight through the junction. */
 function strand(run, k, wide) {
-  const q = [], ends = []; let t = 0; const EASE = 9 * k;
-  for (const r of run) { const o = wide(r) * r.side; for (const p of r.sparse) { const a = q.at(-1), d = a ? Math.sqrt(dist2(a, p)) : 0; if (a && d < .05) continue; t += d; q.push([p[0], p[1], t]); } ends.push([t, o]); }
-  if (q.length < 2) return ""; const steps = []; for (let i = 1; i < ends.length; i++) if (ends[i][1] !== ends[i - 1][1]) steps.push(ends[i - 1][0]);
-  const beside = v => { let sum = 0, from = -1e9; const a = v - EASE, b = v + EASE; for (let i = 0; i < ends.length; i++) { const to = i === ends.length - 1 ? 1e9 : ends[i][0], w = Math.min(b, to) - Math.max(a, from); if (w > 0) sum += w * ends[i][1]; from = to; } return sum / 2 / EASE; };
-  const more = steps.flatMap(v => [v - EASE, v - EASE / 2, v, v + EASE / 2, v + EASE]).filter(v => v > 0 && v < t).sort((a, b) => a - b), c = [q[0]]; let j = 0;
+  const q = [], ends = []; let t = 0; const EASE = 9 * k, LONG = 45 * k;
+  for (const r of run) { const o = wide(r) * r.side; for (const p of r.sparse) { const a = q.at(-1), d = a ? Math.sqrt(dist2(a, p)) : 0; if (a && d < .05) continue; t += d; q.push([p[0], p[1], t]); } ends.push([t, o, r.n]); }
+  if (q.length < 2) return ""; const steps = []; for (let i = 1; i < ends.length; i++) if (ends[i][1] !== ends[i - 1][1]) steps.push(i);
+  const moves = steps.map((i, j) => { const v = ends[i - 1][0], n = ends[i][2] - ends[i - 1][2], back = v - (j ? ends[steps[j - 1] - 1][0] : 0), on = (j < steps.length - 1 ? ends[steps[j + 1] - 1][0] : t) - v, far = d => Math.min(LONG, d); return [n > 0 ? v - far(back) : n < 0 ? v : v - Math.min(EASE, back / 2), n > 0 ? v : n < 0 ? v + far(on) : v + Math.min(EASE, on / 2), ends[i][1] - ends[i - 1][1], n && (n > 0 ? back : on) <= LONG]; });
+  const beside = v => { let o = ends[0][1]; for (const [a, b, d, even] of moves) if (v >= b) o += d; else if (v > a) { const f = (v - a) / (b - a); o += d * (even ? f : f * f * (3 - 2 * f)); } return o; };   // on a short stretch straight across from end to end
+  const more = moves.flatMap(([a, b]) => [0, .2, .35, .5, .65, .8, 1].map(f => a + (b - a) * f)).filter(v => v > 0 && v < t).sort((a, b) => a - b), c = [q[0]]; let j = 0;
   for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i]; for (; j < more.length && more[j] < b[2]; j++) if (more[j] > c.at(-1)[2] + .2 * k && more[j] < b[2] - .2 * k) { const f = (more[j] - a[2]) / (b[2] - a[2]); c.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, more[j]]); } c.push(b); }
   const out = [], n = c.length, unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
   for (let i = 0; i < n; i++) {
     const p = c[i], o = beside(p[2]), u = unit(c[Math.max(0, i - 1)], c[Math.max(1, i)]), v = unit(c[Math.min(n - 2, i)], c[Math.min(n - 1, i + 1)]); let x = u[0] + v[0], y = u[1] + v[1]; const d = Math.hypot(x, y); if (d < .3) { x = v[0]; y = v[1]; } else { x /= d; y /= d; }
-    const w = o / Math.max(.55, x * v[0] + y * v[1]), X = p[0] - y * w, Y = p[1] + x * w, far = Math.abs(o); let ok = true;
+    const w = o / Math.max(o * (u[0] * v[1] - u[1] * v[0]) > 0 ? .3 : .55, x * v[0] + y * v[1]), X = p[0] - y * w, Y = p[1] + x * w, far = Math.abs(o); let ok = true;
     if (far > .6 * k) { const lim = (far * .86) ** 2, reach = far * 3 + 2 * k; for (let h = i; h > 0 && ok && p[2] - c[h][2] < reach; h--) if (segDist2(X, Y, c[h - 1], c[h]) < lim) ok = false; for (let h = i; h < n - 1 && ok && c[h][2] - p[2] < reach; h++) if (segDist2(X, Y, c[h], c[h + 1]) < lim) ok = false; }   // inside a sharp bend a point can end up nearer to the track than it should be
     if (ok || !i || i === n - 1) out.push([X, Y]);
   }
-  const f = v => Math.round(v * 10) / 10; let d = `M${f(out[0][0])} ${f(out[0][1])}`;
+  strand.last = out; const f = v => Math.round(v * 10) / 10; let d = `M${f(out[0][0])} ${f(out[0][1])}`;
   for (let i = 1; i < out.length - 1; i++) {   // corners a little rounded
     const p = out[i], a = out[i - 1], b = out[i + 1], u = unit(a, p), v = unit(p, b); if (u[0] * v[0] + u[1] * v[1] > .97) { d += `L${f(p[0])} ${f(p[1])}`; continue; }
     const la = Math.min(5 * k, Math.sqrt(dist2(a, p)) / 2), lb = Math.min(5 * k, Math.sqrt(dist2(p, b)) / 2); d += `L${f(p[0] - u[0] * la)} ${f(p[1] - u[1] * la)}Q${f(p[0])} ${f(p[1])} ${f(p[0] + v[0] * lb)} ${f(p[1] + v[1] * lb)}`;
@@ -512,9 +521,15 @@ function strand(run, k, wide) {
 function fitStrands(moving) {
   if (!worn) return; const s = view.s, r = wornAt ? s / wornAt : 9, slack = !moving ? 1.0001 : wearTime > 9 ? 1.2 : 1.03; if (r < slack && r > 1 / slack) return; const t0 = performance.now(), k = 1 / s, z = Math.log2(s / .045);
   const wm = Math.max(3.7, Math.min(6.4, 4.3 + .8 * z)), wt = Math.max(2.2, Math.min(4.4, 2.8 + .57 * z)), gap = Math.max(.5, Math.min(1.1, .6 + .15 * z)), pm = (wm + gap) * k / 2, pt = (wt + gap) * k / 2, tol = .45 * k;
-  strandsM.style.setProperty("--w", wm + "px"); strandsT.style.setProperty("--w", wt + "px");
-  for (const w of worn) { for (const run of w.runs) for (const b of run) b.sparse = sparse(b.p, tol); const d = w.runs.map(run => strand(run, k, b => b.m * pm + b.t * pt)).join(""); for (const e of w.g) e.setAttribute("d", d); }
+  strandsM.style.setProperty("--w", wm + "px"); strandsT.style.setProperty("--w", wt + "px"); chosen.style.setProperty("--w", (line?.m === "metro" ? wm : wt) + "px");
+  for (const w of worn) { for (const run of w.runs) for (const b of run) b.sparse = sparse(b.p, tol); if (w.on) w.at = []; const d = w.runs.map(run => { strand.last = null; const q = strand(run, k, b => b.m * pm + b.t * pt); if (w.on && strand.last) w.at.push(strand.last); return q; }).join(""); for (const e of w.g) e.setAttribute("d", d); }
   wornAt = s; wearTime = performance.now() - t0;
+}
+/* A stop of the chosen line lies on the line as it is drawn, beside the middle of the track. */
+function onLine(p) {
+  const w = line && worn?.find(q => q.on); if (!w?.at) return p; let best = p, far = (12 / view.s) ** 2;
+  for (const l of w.at) for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], x = b[0] - a[0], y = b[1] - a[1], u = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))), q = [a[0] + x * u, a[1] + y * u], d = dist2(p, q); if (d < far) { far = d; best = q; } }
+  return best;
 }
 /* A row in the legend with the numbers of the lines in their colours. */
 function ownRow(m) {
@@ -589,11 +604,11 @@ function drawOver(moving) {
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
   const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 118, H - 70, 118, 70], ...(open === "lines" ? [W < 370 ? [0, H - 76, 56, 76] : [W - 173, H - 70, 60, 70]] : [])] : [[W - 172, 0, 172, 54], creditBox(moving), ...(folded() ? [[0, 0, sizeOf("#panel", moving)[0] + 18, sizeOf("#panel", moving)[1] + 18]] : [[0, H - sizeOf("#legend", moving)[1] - 16, sizeOf("#legend", moving)[0] + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
-  for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
+  for (const q of marks.ends) { q.at = onLine(q.p); const [x, y] = toScreen(...q.at); used.push([x - 5, y - 5, 10, 10]); }
   const crowd = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
-    const [x, y] = toScreen(...q.p); if (x < 0 || y < 0 || x > W || y > H || (q.s.depot && view.s < .16)) continue;
-    add("circle", { cx: x, cy: y, r: 3.6, style: "fill:var(--panel);stroke:var(--ink);stroke-width:2" });
+    const [x, y] = toScreen(...q.at); if (x < 0 || y < 0 || x > W || y > H || (q.s.depot && view.s < .16)) continue;
+    add("circle", { cx: x, cy: y, r: 3.6, style: "fill:var(--panel);stroke:var(--ink);stroke-width:2" }); if (!q.n) continue;
     const w = q.n.length * 6.7 + 6; let best = null;
     for (const [bx, by, an, ax, ay] of [[x + 8, y - 8, "start", 9, 4], [x - 8 - w, y - 8, "end", -9, 4], [x - w / 2, y + 7, "middle", 0, 19], [x - w / 2, y - 22, "middle", 0, -10]]) { const b = [bx, by, w, 16]; if (clash(b) || bx < 4 || bx + w > W - 4) continue; const c = crowd(bx, by, bx + w, by + 16); if (!best || c < best[0]) best = [c, b, an, ax, ay]; }
     if (!best) continue; used.push(best[1]); add("text", { x: x + best[3], y: y + best[4], "text-anchor": best[2] }, q.n);
@@ -619,7 +634,7 @@ function showNotes(on, save) {
 /* Phones have room for one box only: the change the reader has picked. It is shown on every screen, also when the boxes are switched off. */
 function layoutCallouts() {
   if (stage.style.transform) paint();
-  const was = placed.find(q => q.pin.e === lone()); alone = lone(); callouts.replaceChildren(); placed = []; drawOver(); if (line || !sticky && (narrow.matches || !notes)) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
+  const was = placed.find(q => q.pin.e === lone()); alone = lone(); callouts.replaceChildren(); placed = []; drawOver(); if (!sticky && (narrow.matches || !notes)) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
   const spots = pinSpots(), pins = spots.map(({ p, x, y }) => ({ ...p, pin: p, q: [x, y] })).filter(p => p.q[0] > 0 && p.q[1] > 0 && p.q[0] < W && p.q[1] < H && seen(p) && (p.e === sticky || notes && !narrow.matches)).sort((a, b) => (b.e === sticky) - (a.e === sticky) || !!a.e.rail - !!b.e.rail || b.e.imp - a.e.imp || a.e.n - b.e.n).slice(0, max).filter((p, i, l) => !p.e.rail || l.slice(0, i).filter(q => q.e.rail).length < 3);
   const crowd = netPts();
   const no = [narrow.matches ? [W - 118, H - 70, 118, 70] : [W - 176, 0, 176, 58], narrow.matches ? [0, H - 22, W, 40] : folded() ? [0, 0, $("#panel").offsetWidth + 24, $("#panel").offsetHeight + 24] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400], ...narrow.matches ? [] : [creditBox()]], boxes = [];
@@ -800,7 +815,7 @@ function focusEvent(e, row) {
 /* From the map to the text: a click on a box or its number opens the change in the list and marks it like a click there. The map stays where it is. Phones have the list in a tab of its own. */
 const rowOf = e => e.row || $("#changes").children[pinned(year).indexOf(e)].firstElementChild;
 function readEvent(e) {
-  if (folded()) fold(false); picked = null; tab(narrow.matches ? "all" : "year"); const row = rowOf(e), li = row.closest("li");
+  if (folded()) fold(false); picked = null; if (line) { setLine(null); setFollow(false); drawNetwork(); } tab(narrow.matches ? "all" : "year"); const row = rowOf(e), li = row.closest("li");
   document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); sticky = e; row.classList.add("on"); setFocus(e.segs); if (row.getAttribute("aria-expanded") === "false") row.click();
   li.scrollIntoView({ block: li.offsetHeight > innerHeight * .6 ? "start" : "center", behavior: calm.matches ? "auto" : "smooth" });
 }
@@ -826,7 +841,7 @@ function fillTab() {
 }
 const TABS = ["year", "lines", "cars", "all", "about"];
 let aboutAt = 0, picked = null;   // phones: how far down "Om" was read, and the change that was last picked in the list, with its height in the window
-function tab(id) { hideTip(); const again = id === open, before = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if ((id === "lines") !== before) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
+function tab(id) { hideTip(); const again = id === open, before = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if ((id === "lines") !== before) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
 for (const k of TABS) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + o.length) % o.length]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Two groups: what the lines are, and what happened to them. */
@@ -835,7 +850,7 @@ function drawLegend() {
   const row = (m, text, show, small, rail, m2) => show && el("div", { className: m2 || m === "train" ? "row told" : "row" }, swatch(m, rail), el("span", { textContent: text }, small ? el("small", { textContent: small }) : null), m2 ? el("b", { textContent: km(m2) + " km" }) : ""), now = at(year);   // the kilometres are only seen in the card
   const lines = [...["horse", "ks", "kes", "kks"].map(c => row(c, T.company[c][0], co[c], c === "horse" && co.ks ? "" : T.company[c][1], false, co[c])), dressed("tram") ? ownRow("tram") : row("tram", L.tram, running(t => t.mode === "tram" && !t.horse && !t.co), "", false, now.tram), ...(dressed("tram") ? [] : Object.keys(EDGE)).map(c => row(c, T.company[c][0], rail[c], ["kes", "os"].includes(c) ? L.suburban : "", true, rail[c])), dressed("metro") ? ownRow("metro") : row("metro", L.metro, running(t => t.mode === "metro"), "", false, now.metro), row("train", L.train, trains?.any()), row("depot", L.depot, open !== "lines" && segs.some((s, i) => (s.depot && s.depot !== 3 && st[i].live) || st[i].yard)), row("limit", L.limit, true)];
   const changes = [row("new", L.new, st.some(t => t.isNew && t.live || t.conv || t.elec || t.back) || trains?.has("isNew")), row("way", L.way, oneWayNew(year).length), row("stopped", L.stopped, st.some(t => t.stopped) || trains?.has("stopped")), row("gone", L.gone, st.some(t => t.gone) || trains?.has("gone")), row("susp", L.susp, st.some(t => t.susp && !t.yard) || trains?.has("susp")), row("ghost", L.ghost, st.some(t => t.past))];
-  $("#legend").replaceChildren(...[lines, changes].map(g => g.filter(Boolean)).filter(g => g.length).map(g => el("div", { className: "grp" }, ...g)));
+  $("#legend").replaceChildren(...[lines, open === "lines" ? dressed("metro") ? [] : [changes[4]] : changes].map(g => g.filter(Boolean)).filter(g => g.length).map(g => el("div", { className: "grp" }, ...g)));
 }
 
 /* ---------- timeline ---------- */
@@ -868,7 +883,7 @@ const tip = $("#tip"); const hideTip = () => tip.hidden = true;
 function showTip(x, y, lines) { tip.replaceChildren(...lines.filter(Boolean).map((t, i) => el(i ? "span" : "b", { textContent: t, style: i ? "display:block" : "" }))); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.transform = `translate(${Math.max(6, Math.min(W - w - 6, x + 14))}px,${Math.max(6, y + 16 + h > H ? y - h - 12 : y + 16)}px)`; }
 function pick(px, py) {
   const [x, y] = toWorld(px, py), r = 11 / view.s; let best = null, bd = r * r;
-  for (const s of segs) { if (x < s.box[0] - r || x > s.box[2] + r || y < s.box[1] - r || y > s.box[3] + r) continue; const t = stateAt(s, year); if (!t.live && !t.gone && !t.past || aside(s, t)) continue; const rank = t.live || t.gone ? 1 : 1.8;
+  for (const s of segs) { if (x < s.box[0] - r || x > s.box[2] + r || y < s.box[1] - r || y > s.box[3] + r) continue; const t = stateAt(s, year); if (!t.live && (open === "lines" || !t.gone && !t.past) || aside(s, t)) continue; const rank = t.live || t.gone ? 1 : 1.8;
     for (const p of s.parts) for (let i = 1; i < p.length; i++) { const d = segDist2(x, y, p[i - 1], p[i]) * rank; if (d < bd) { bd = d; best = s; } } }
   return best;
 }
@@ -878,7 +893,7 @@ function hoverLine(e) {
   showTip(px, py, [s.name, s.depot === 4 ? T.siding : s.depot === 3 ? T.loop : s.depot || t.yard ? T.depot : `${t.horse ? T.horse : MODE[t.mode]}, ${s.line}`, T.opened(fmtDate(s.open)) + (s.close ? T.closed(fmtDate(s.close)) : ""), t.live && op ? T.runBy(op) + (COLOR[t.co] ? ` (${T.company[t.co][0]})` : "") : null, pause ? T.paused(fmtDate(pause[0]), pause[1] ? fmtDate(pause[1]) : T.ongoing, pause[2]) : null, /low|guess/.test(s.conf) ? T.unsure : null]);
 }
 
-const pinNear = (px, py, r) => line ? undefined : pinSpots().filter(q => seen(q.p)).map(q => [Math.hypot(q.x - px, q.y - py), q.p.e]).filter(q => q[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
+const pinNear = (px, py, r) => pinSpots().filter(q => seen(q.p)).map(q => [Math.hypot(q.x - px, q.y - py), q.p.e]).filter(q => q[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
 /* Phones: a tap on a number tells what happened there. */
 function pinTip(e) {
   const m = map.getBoundingClientRect(), px = e.clientX - m.left, py = e.clientY - m.top, v = pinNear(px, py, 22); if (!v) return false;
@@ -959,6 +974,18 @@ const arrange = () => { placeLegend();
 };
 narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
+/* After a reload, or a change of language, the page opens where the reader was: the same tab, as far down, with the same line and the same piece of the map. It is kept for this browser tab only, and only for the same year. */
+const PLACE = "place"; let placeFound = false;
+const keepPlace = () => { if (!placeFound) return; try { sessionStorage.setItem(PLACE, JSON.stringify({ y: year, tab: open, top: $("#view-" + open).scrollTop, down: scrollY, line: line && [line.y, line.i], wide: wasFollowing, view: follow || sticky ? null : { ...(aim || view) } })); } catch { /* storage switched off */ } };
+function findPlace() {
+  let q; try { q = JSON.parse(sessionStorage.getItem(PLACE)); } catch { /* storage switched off, or unreadable */ } if (!q || q.y !== year || !TABS.includes(q.tab)) return;
+  if (q.tab !== "year") tab(q.tab);
+  const list = q.line && N.lines.find(l => l.y === q.line[0]), l = list?.l[q.line[1]] && listed(list, q.line[1]); if (l?.r) { setLine(l); wasFollowing = q.wide; drawNetwork(); }
+  if (q.view && [q.view.x, q.view.y, q.view.s].every(Number.isFinite)) { cancelAnimationFrame(anim); aim = null; setFollow(false); Object.assign(view, { x: q.view.x, y: q.view.y, s: q.view.s }); }
+  paint(); placed = []; layoutCallouts();
+  const down = () => { if (open !== q.tab) return; $("#view-" + open).scrollTop = q.top; if (narrow.matches) scrollTo(0, q.down); }; down(); requestAnimationFrame(down); if (q.tab === "cars") need("cars").then(() => requestAnimationFrame(down), () => {});   // the pictures of the cars come a little later
+}
+history.scrollRestoration = "manual"; findPlace(); placeFound = true; addEventListener("pagehide", keepPlace); document.addEventListener("visibilitychange", () => { if (document.hidden) keepPlace(); });
 loadBackground();
 setTimeout(later, 1000, () => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) for (const f of ["town", "roads", "streets"]) need(f).catch(() => {}); });   // the other periods, once the page is ready
 window.OSLO = { go, stateAt, segs, perYear, view };

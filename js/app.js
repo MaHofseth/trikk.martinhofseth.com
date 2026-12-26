@@ -88,13 +88,14 @@ function clampView() {
 let EARLY = null; const early = () => EARLY.old.filter(r => year < r.y).concat(EARLY.grown.filter(r => r.y <= year), EARLY.park.filter(r => r.y <= year));
 function wantEarly() { if (year < 1985 && !EARLY) need("early").then(() => { if (EARLY) return; const o = window.EARLY, dated = a => a.map(([y, d]) => ({ y, p: shape(d) })); P.woodE = shape(o.wood); EARLY = { old: dated(o.old), grown: dated(o.grown || []), park: dated(o.park) }; repaint(); }, () => {}); }
 /* How far out the map is, 1 = all the way, 0 = close enough for the old maps. Zoomed out, every year shows the built-up area as one plain shape instead of a scanned map, so the years can be compared. js/town.js has what was new in each step: [first year, path in units of 10 metres]. Each path overlaps the one before, so there are no seams. */
+const TOWN = .6;   // the strength of the town colour. The same at every zoom, or the town would seem to change when the reader zooms
 const farOut = z => 1 - Math.max(0, Math.min(1, (z - .07) / .06)), townAt = () => window.TOWN?.findLast(t => t[0] <= year)[0]; let townShape = {};
 function wantTown() { if ((farOut(view.s) > 0 || tint) && !window.TOWN) need("town").then(() => repaint(), () => {}); }
 let townTint = null;   // the strength of the town colour under an old map. The sheets from 1979 colour the town themselves, and more would hide their streets
 function drawTown(z) {
-  const much = townTint ?? (tint ? .36 + (scanOf(year)[1] ? .64 * farOut(z) : 0) : farOut(z)); if (!window.TOWN || !much && !tint) return; const y = townAt();
+  const much = townTint ?? (tint ? TOWN : farOut(z)); if (!window.TOWN || !much && !tint) return; const y = townAt();
   if (townShape.y !== y) { const p = new Path2D(), m = new DOMMatrix([10, 0, 0, 10, 0, 0]); for (const [from, d] of window.TOWN) if (from <= y) p.addPath(new Path2D(d), m); townShape = { y, p }; }
-  if (tint) { ctx.fillStyle = C.land; ctx.fill(townShape.p); }   // no woods under the town: they would show through close in, but not from afar
+  if (tint) { ctx.fillStyle = townTint ? openLand() : C.land; ctx.fill(townShape.p); }   // no woods under the town. Under an old map this is open land: the map itself shows how far the houses reach
   if (townTint && drawGround(townTint)) return;
   ctx.globalAlpha = much; ctx.fillStyle = C.town; ctx.fill(townShape.p); ctx.globalAlpha = 1;
 }
@@ -205,7 +206,7 @@ function drawBase(v) {
   ctx.lineJoin = ctx.lineCap = "round";
   const fill = (k, c) => { if (!P[k]) return; ctx.fillStyle = c; ctx.fill(P[k](), "evenodd"); }, line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; for (const p of P[k] ? [P[k]] : then(k).map(r => r.p)) ctx.stroke(p()); };
   const over = tint && fadeAt(z) > 0, town = !over && blocks[blocksAt(year)];
-  const fine = closeUp(z, v) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } const out = taller(s, h) ? "O" : null; const ground = () => { if (year < 1970) drawEarly(z); else { fill("wood", C.wood); if (out) fill("woodO", C.wood); drawTown(z); fill(fine ? "park1" : "park", C.park); } }; if (over) townTint = year < 1979 ? .36 + .36 * farOut(z) : 0; ground(); townTint = null; if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } const flat = (c, f) => { sizeTo(c, canvas.width, canvas.height); const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, c.width, c.height); f(g); return c; }, dry = over && flat(drySheet, g => g.drawImage(canvas, 0, 0));   // land, woods and parks before any water is drawn
+  const fine = closeUp(z, v) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } const out = taller(s, h) ? "O" : null; const ground = () => { if (year < 1970) drawEarly(z); else { fill("wood", C.wood); if (out) fill("woodO", C.wood); drawTown(z); fill(fine ? "park1" : "park", C.park); } }; if (over) townTint = year < 1979 ? TOWN : 0; ground(); townTint = null; if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } const flat = (c, f) => { sizeTo(c, canvas.width, canvas.height); const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, c.width, c.height); f(g); return c; }, dry = over && flat(drySheet, g => g.drawImage(canvas, 0, 0));   // land, woods and parks before any water is drawn
   if (over) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = openLand(); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); ground(); }   // and once more for the places outside the old maps
   fill("sea", C.water); if (out) { fill("seaO", C.water); fill("lakesO", C.water); } fill(fine ? "lakes1" : "lakes", C.water); ctx.fillStyle = C.water; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river && !over) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * z * 1.6));
   const there = 1 - farOut(z) * (1 - Math.min(1, (year - 1969) / 16));   // the drawn streets start in 1970. Zoomed out they come in little by little until 1985, or the city would seem to change overnight
@@ -246,18 +247,18 @@ async function wholeSheet(q, name) {   // the coarsest level in one picture
 }
 /* The ground of the town under an old map: the same places as the shape in js/town.js, but with the edge at the houses the map shows, and not on its water. One small picture for each map, with a strip for each step of town.js. */
 const grounds = {}; let tinted = {};
-function groundOf(name) {
+function groundOf(name, much) {
   const im = grounds[name], y = townAt(), i = im ? SHARP[name][3].indexOf(y) : -1; if (i < 0) return null; const h = im.height / SHARP[name][3].length;
-  return tinted[name + y] ||= [C.land, C.town].map(c => { const q = document.createElement("canvas"), g = q.getContext("2d"); q.width = im.width; q.height = h; g.drawImage(im, 0, i * h, im.width, h, 0, 0, im.width, h); g.globalCompositeOperation = "source-in"; g.fillStyle = c; g.fillRect(0, 0, im.width, h); return q; });
+  return tinted[name + y + much] ||= (() => { const q = document.createElement("canvas"), g = q.getContext("2d"); q.width = im.width; q.height = h; g.drawImage(im, 0, i * h, im.width, h, 0, 0, im.width, h); g.globalCompositeOperation = "source-in"; g.fillStyle = C.land; g.fillRect(0, 0, im.width, h); g.globalCompositeOperation = "source-atop"; g.globalAlpha = much; g.fillStyle = C.town; g.fillRect(0, 0, im.width, h); return q; })();   // land and town mixed before they are laid down, or the soft edge shows as a white rim against the fields
 }
 function drawGround(much) {   // top map first: each keeps the ones below out of its frame. On whole pixels, so no seams show
-  const on = [...westOf(), ...layersOf(scanOf(year))].map(m => [m, groundOf(m[1])]).filter(m => m[1]).reverse(), t = ctx.getTransform(), px = (v, o) => Math.round(v * t.a + o); if (!on.length) return false;
+  const on = [...westOf(), ...layersOf(scanOf(year))].map(m => [m, groundOf(m[1], much)]).filter(m => m[1]).reverse(), t = ctx.getTransform(), px = (v, o) => Math.round(v * t.a + o); if (!on.length) return false;
   ctx.save(); ctx.imageSmoothingQuality = "medium";
-  for (const [m, [land, town]] of on) {
-    const x = px(m[2], t.e), y = px(m[3], t.f), w = px(m[4], t.e) - x, h = px(m[5], t.f) - y, p = new Path2D(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(land, x, y, w, h); ctx.globalAlpha = much; ctx.drawImage(town, x, y, w, h);
+  for (const [m, town] of on) {
+    const x = px(m[2], t.e), y = px(m[3], t.f), w = px(m[4], t.e) - x, h = px(m[5], t.f) - y, p = new Path2D(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(town, x, y, w, h);
     p.rect(0, 0, canvas.width, canvas.height); p.rect(x, y, w, h); ctx.clip(p, "evenodd");
   }
-  ctx.setTransform(t); ctx.globalAlpha = much; ctx.fillStyle = C.town; ctx.fill(townShape.p); ctx.restore(); return true;
+  ctx.setTransform(t); ctx.globalAlpha = 1; ctx.fillStyle = C.land; ctx.fill(townShape.p); ctx.globalAlpha = much; ctx.fillStyle = C.town; ctx.fill(townShape.p); ctx.restore(); return true;
 }
 const budget = () => slow || touch || narrow.matches ? 16e6 : 50e6;   // pixels kept in coloured squares, 4 bytes each
 /* The squares of a map that a view needs. null: the whole sheet is sharp enough. */

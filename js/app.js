@@ -66,7 +66,7 @@ function wantBlocks(b) { if (!b || blocks[b]) return; need("blocks-" + b).then((
 function loadBackground() {
   need("basemap").then(() => { for (const k of ["sea","lakes","wood","park","river"]) P[k] = shape(window.BASEMAP[k]); repaint(); }, () => {});
   /* Dated parts of the background: [from, path], railways [from, to, path], the city limits [from, to, path], and water that has since been filled in [until, path]. 0 = there before 1875. */
-  need("history").then(() => { past = window.HISTORY; for (const k of ["rail","sea","limits"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: shape(r.at(-1)) })); $("#bg").textContent = backgroundText(); repaint(); }, () => {});
+  need("history").then(() => { past = window.HISTORY; for (const k of ["rail","sea","limits"]) H0[k] = past[k].map(r => ({ a: r[0], b: r.length > 2 ? r[1] : null, p: shape(r.at(-1)) })); $("#bg").textContent = backgroundText(); repaint(); if (!aim) layoutCallouts(); }, () => {});
 }
 /* Today's streets, from 1970, in squares with the year each part is from: [year, x0, y0, x1, y1, path]. Main roads come first, and side streets with finer parks and lakes when the reader zooms in. Before 1970 the old maps show the streets. */
 let roadYears = [1970]; const ROADS = {}, NEAR = .1, closeUp = (z, v = view) => year >= 1970 && z > NEAR && !inSheet(v.s, v);
@@ -108,7 +108,7 @@ const scanOf = y => SCANS.findLast(s => s[0] <= y), sheets = {}, layersOf = m =>
    Later the city sheets end at Lysaker. For the lines to Lilleaker (1919), Bekkestua (1924) and Kolsås (1930) a sheet of Bærum lies under them: [first year, file, x0, y0, x1, y1]. It is fetched only when the view reaches that far west, and the city sheet does not wait for it. */
 const WEST = [[0, "omegn1880s", -19530, -9470, 8800, 11700], [1919, "1882w", -15400, -7600, -5040, 3900], [1924, "1935w", -15400, -7600, -5040, 3900], [1949, "1963w", -15400, -8500, -5040, 5600]], westAt = y => y < 1979 ? WEST.findLast(w => w[0] <= y) : undefined;
 const pastCity = v => { const m = layersOf(scanOf(year))[0], r = (Math.max(W, H) / 2 + EDGE_PX()) / v.s; return !m || !hides(m, v.x - r, v.y - r, 2 * r); };   // the oldest city sheets are cut along the edge of town, so their corners are empty: what counts is whether the sheet covers all of the view
-const westOf = (v = view) => { const m = westAt(year); return m?.[1] && (m[0] ? v.x - (W / 2 + EDGE_PX()) / v.s < -5500 : pastCity(v)) ? [m] : []; }, readyWest = v => westOf(v).filter(m => sheet(m[1]));
+const westOf = (v = view) => { const m = westAt(year); return m?.[1] && (m[0] ? v.x - (W / 2 + EDGE_PX()) / v.s < -5000 : pastCity(v)) ? [m] : []; }, readyWest = v => westOf(v).filter(m => sheet(m[1]));
 /* The 1970 map ends just west of Jar. Today's streets are drawn where it ends, fade in with it, and are left out when all of the view lies on the map. The last test is the corner in the south-west, where the sheet has its title. */
 const on1970 = () => year >= 1970 && year < 1979;
 const inSheet = (s, v = view) => { if (!on1970()) return false; const m = scanOf(year), e = 280 + EDGE_PX() / s, w = W / 2 / s + e, h = H / 2 / s + e; return v.x - w > m[2] && v.x + w < m[4] && v.y - h > m[3] && v.y + h < m[5] && !(v.x - w < -1720 && v.y + h > 5650); };
@@ -116,7 +116,7 @@ const readyLayers = () => { const l = layersOf(scanOf(year)); return l.map(m => 
 /* Every sheet is recoloured beforehand in the light colours of the website (tools/background/recolor.py). In dark mode a sheet is a canvas, and darken() below fills it with the same map in the dark colours: there is no second set of files. */
 function fetchSheet(name) {
   const q = sheets[name] ||= dark.matches || SHARP[name] ? document.createElement("canvas") : new Image(); if (q.src) return q;
-  q.src = `maps/${name}.webp${I18N.v}`; (SHARP[name] ? wholeSheet(q, name) : q.decode ? q.decode() : darken(q, name)).then(() => { q.ok = true; repaint(); }, () => { q.bad = true; repaint(); }); return q;   // decoded in the background, so the map never stops for it
+  q.src = `maps/${name}.webp${I18N.v}`; (SHARP[name] ? wholeSheet(q, name) : q.decode ? q.decode() : darken(q, name)).then(() => { q.ok = true; repaint(); }, () => { q.bad = true; repaint(); setTimeout(() => { if (sheets[name] === q) delete sheets[name]; }, 5000); }); return q;   // decoded in the background, so the map never stops for it
 }
 /* While someone drags along the timeline, maps they only pass are not fetched, and the last picture stays until the next map is ready. */
 const REST = 90, HOLD = 1500; let turned = -1e4, turnedTo = null;   // when the year last came to another map, and which
@@ -278,7 +278,7 @@ const sharpOnItsWay = () => sharpWanted().some(q => !squares.get(q.key)?.done);
 function wantSharp() {   // only when the map lies still and the year has rested
   if (performance.now() - turned < REST) return;
   const far = q => Math.hypot(q.at[0] + q.at[2] / 2 - view.x, q.at[1] + q.at[2] / 2 - view.y);   // from the middle of the view and out, so two maps that meet there get sharp together
-  for (const q of sharpWanted().sort((a, b) => far(a) - far(b))) { const s = squares.get(q.key); if (s) { s.used = performance.now(); continue; } const n = { used: performance.now(), name: q.name }; squares.set(q.key, n); load(fileOf(q.name, q.k, q.x, q.y)).then(im => { waiting.push([q.key, n, im]); mixSharp(); }, () => { n.done = true; repaint(); }); }
+  for (const q of sharpWanted().sort((a, b) => far(a) - far(b))) { const s = squares.get(q.key); if (s) { s.used = performance.now(); continue; } const n = { used: performance.now(), name: q.name }; squares.set(q.key, n); load(fileOf(q.name, q.k, q.x, q.y)).then(im => { waiting.push([q.key, n, im]); mixSharp(); }, () => { n.done = true; repaint(); setTimeout(() => { if (squares.get(q.key) === n) squares.delete(q.key); }, 5000); }); }
 }
 async function mixSharp() {   // one square at a time, so the page never freezes
   if (mixing) return; mixing = true; let t = performance.now();
@@ -547,6 +547,7 @@ function pinSpots() {
 }
 /* ---------- overlay: arrows, termini, callouts ---------- */
 function arrowPath(x, y, a, r) { const c = Math.cos(a), s = Math.sin(a), q = (u, v) => `${(x + u * c - v * s).toFixed(1)} ${(y + u * s + v * c).toFixed(1)}`; return `M${q(r, 0)}L${q(-r * .75, r * .82)}L${q(-r * .3, 0)}L${q(-r * .75, -r * .82)}Z`; }
+const creditBox = () => { const c = $("#credit"); return [c.offsetLeft - 4, c.offsetTop - 2, c.offsetWidth + 8, c.offsetHeight + 8]; };
 function drawOver() {
   const all = document.createDocumentFragment(), add = (t, a, txt) => { const e = sv(t, a); if (txt) e.textContent = txt; all.append(e); return e; };
   const style = "fill:var(--open);stroke:var(--land);stroke-width:1.5;paint-order:stroke";
@@ -561,7 +562,7 @@ function drawOver() {
     const cx = (x1 + x2) / 2 - (y2 - y1) * .3, cy = (y1 + y2) / 2 + (x2 - x1) * .3; add("path", { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, style: "fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round" });
     add("path", { d: arrowPath(x2, y2, Math.atan2(y2 - cy, x2 - cx), 9), style: "fill:var(--ink);stroke:var(--land);stroke-width:1.5" });
   }
-  const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 58, H - 58, 58, 58]] : [[W - 172, 0, 172, 54], ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : [[0, H - $("#legend").offsetHeight - 16, $("#legend").offsetWidth + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
+  const spots = pinSpots(), used = [...narrow.matches ? [[0, H - 22, 215, 22], [W - 118, H - 70, 118, 70], ...(open === "lines" ? [W < 370 ? [0, H - 76, 56, 76] : [W - 173, H - 70, 60, 70]] : [])] : [[W - 172, 0, 172, 54], creditBox(), ...(folded() ? [[0, 0, $("#panel").offsetWidth + 18, $("#panel").offsetHeight + 18]] : [[0, H - $("#legend").offsetHeight - 16, $("#legend").offsetWidth + 16, 400]])], ...spots.map(({ x, y }) => [x - 10, y - 10, 20, 20])], clash = b => used.some(u => b[0] < u[0] + u[2] && b[0] + b[2] > u[0] && b[1] < u[1] + u[3] && b[1] + b[3] > u[1]);
   for (const q of marks.ends) { const [x, y] = toScreen(...q.p); used.push([x - 5, y - 5, 10, 10]); }
   const crowd = netPts();
   for (const q of [...marks.ends].sort((a, b) => b.s.len - a.s.len)) {
@@ -595,7 +596,7 @@ function layoutCallouts() {
   const was = placed.find(q => q.pin.e === lone()); alone = lone(); callouts.replaceChildren(); placed = []; drawOver(); if (line || !sticky && (narrow.matches || !notes)) return; const small = W < 620, max = small ? (H < 360 ? 2 : 3) : 7;
   const spots = pinSpots(), pins = spots.map(({ p, x, y }) => ({ ...p, pin: p, q: [x, y] })).filter(p => p.q[0] > 0 && p.q[1] > 0 && p.q[0] < W && p.q[1] < H && seen(p) && (p.e === sticky || notes && !narrow.matches)).sort((a, b) => (b.e === sticky) - (a.e === sticky) || !!a.e.rail - !!b.e.rail || b.e.imp - a.e.imp || a.e.n - b.e.n).slice(0, max).filter((p, i, l) => !p.e.rail || l.slice(0, i).filter(q => q.e.rail).length < 3);
   const crowd = netPts();
-  const no = [narrow.matches ? [W - 118, H - 70, 118, 70] : [W - 176, 0, 176, 58], narrow.matches ? [0, H - 22, W, 40] : folded() ? [0, 0, $("#panel").offsetWidth + 24, $("#panel").offsetHeight + 24] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400]], boxes = [];
+  const no = [narrow.matches ? [W - 118, H - 70, 118, 70] : [W - 176, 0, 176, 58], narrow.matches ? [0, H - 22, W, 40] : folded() ? [0, 0, $("#panel").offsetWidth + 24, $("#panel").offsetHeight + 24] : [0, H - $("#legend").offsetHeight - 20, $("#legend").offsetWidth + 20, 400], ...narrow.matches ? [] : [creditBox()]], boxes = [];
   const hit = (a, b, m = 0) => a[0] < b[0] + b[2] + m && a[0] + a[2] + m > b[0] && a[1] < b[1] + b[3] + m && a[1] + a[3] + m > b[1];
   for (const p of pins) {
     const box = el("button", { className: "call " + (p.e.kind || ""), tabIndex: -1, title: T.read, onclick: () => readEvent(p.e) }, el("b", { textContent: `${VERB[p.e.type] || T.event} ${fmtDate(p.e.date).replace(/ \d{4}$/, "").replace(/^\d{4}$/, "")}`.trim() }), p.e.title); callouts.append(box);
@@ -673,7 +674,7 @@ function drawPanel() {
     const phone = narrow.matches, text = el("p", { textContent: e.text }), body = el("span", {}, el("span", { className: "t", textContent: e.title }), el("div", { className: "d", textContent: [VERB[e.type] || T.event, phone ? fmtDate(e.date).replace(/ ?\d{4}$/, "") : fmtDate(e.date)].filter(Boolean).join(" · ") }), phone ? null : text);
     const pin = el("span", { className: "pin " + (e.n ? e.kind || "" : "n"), textContent: e.n || "·" }), row = el(e.n || phone ? "button" : "div", { className: "ev" }, pin, body), src = e.src.length ? el("div", { className: "src" }, T.cites, ...e.src.flatMap(([n, u]) => [el("a", { href: u, target: "_blank", rel: "noopener", textContent: word(n) }), " "])) : null, photo = photoButton(e.id, e.title), snap = photo ? el("div", { className: "snap" }, photo) : null;
     if (phone) {   // title and date only; a tap opens the text
-      const more = el("div", { className: "more", hidden: list.length > 1 }, text, e.n ? el("button", { className: "jump", textContent: T.show, onclick: () => focusEvent(e, row) }) : null, photo, src), mark = () => row.setAttribute("aria-expanded", !more.hidden);
+      const more = el("div", { className: "more", hidden: list.length > 1 }, text, e.n ? el("button", { className: "jump", textContent: T.show, onclick: () => { if (sticky === e) sticky = null; focusEvent(e, row); } }) : null, photo, src), mark = () => row.setAttribute("aria-expanded", !more.hidden);
       row.onclick = () => { more.hidden = !more.hidden; mark(); }; mark(); ol.append(el("li", {}, row, more)); continue;
     }
     if (e.n) { row.title = T.show; row.onclick = () => focusEvent(e, row); row.onpointerenter = () => { pointed = e; setFocus(e.segs); }; row.onpointerleave = () => { pointed = null; setFocus(sticky?.segs); }; }
@@ -859,7 +860,7 @@ function pinTip(e) {
 }
 /* ---------- year changes ---------- */
 function go(y, opt = {}) {
-  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); sticky = before = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
+  y = Math.max(Y0, Math.min(Y1, Math.round(y))); if (y === year && !opt.force) return; year = y; range.value = y; $("#prev").disabled = y === Y0; $("#next").disabled = y === Y1; I18N.keepYear(y); if (sticky && before?.follow) setFollow(true); sticky = before = pointed = null; focusIds = null; $("#net").classList.remove("focus"); hideTip();
   const keep = line && lineNow(), inList = document.activeElement?.closest(".lines"); if (line && !keep) { setLine(null); setFollow(wasFollowing); } if (keep) line = keep;
   drawNetwork(); drawPanel(); if (keep) { setLine(keep); if (inList) document.querySelector('.lines [aria-pressed="true"]')?.focus({ preventScroll: true }); } drawLegend(); moveCursor(); $("#bg").textContent = backgroundText(); for (const k of ["year", "cars"]) $("#view-" + k).scrollTop = 0; placed = []; callouts.replaceChildren();
   if (!(follow && followNetwork(opt.force))) { paint(); clearTimeout(go.t); go.t = setTimeout(layoutCallouts, opt.drag ? 160 : 0); }
@@ -896,13 +897,13 @@ document.addEventListener("touchend", e => {
   tapAt = tap ? e.timeStamp : 0; if (!tap || !quick || !e.cancelable) return;   // a swipe is not a tap
   e.preventDefault(); e.target.closest("button,a,summary")?.click();
 }, { passive: false });
-addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
+addEventListener("online", () => setTimeout(repaint, 5100)); addEventListener("hashchange", () => { const y = +location.hash.slice(1); if (y >= Y0 && y <= Y1) go(y); });
 
 /* ---------- pan and zoom ---------- */
 let hoverAt = null; const ptr = new Map(); let pinch = 0, settle = 0, moved = false, start = [0, 0], lastTap = 0; const settled = () => { clearTimeout(settle); settle = setTimeout(() => { paint(); layoutCallouts(); }, 180); };
 function zoomAt(px, py, f) { cancelAnimationFrame(anim); aim = before = null; const [x, y] = toWorld(px, py); view.s = Math.min(1.1, Math.max(minS(), view.s * f)); view.x = x - (px - W / 2) / view.s; view.y = y - (py - H / 2) / view.s; setFollow(false); hideTip(); repaint(true); settled(); }
 map.addEventListener("wheel", e => { e.preventDefault(); const m = map.getBoundingClientRect(); zoomAt(e.clientX - m.left, e.clientY - m.top, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022))); }, { passive: false });
-map.addEventListener("pointerdown", e => { if (e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); map.style.cursor = ""; pinch = 0; if (ptr.size === 1) { moved = false; start = [e.clientX, e.clientY]; } });
+map.addEventListener("pointerdown", e => { if (e.button || e.ctrlKey || e.target.closest("button,a,#legend")) return; map.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); map.classList.add("drag"); map.style.cursor = ""; pinch = 0; if (ptr.size === 1) { moved = false; start = [e.clientX, e.clientY]; } });
 map.addEventListener("pointermove", e => {
   const o = ptr.get(e.pointerId); if (!o) { if (e.pointerType === "mouse" && !e.target.closest("button,a,#legend")) { if (!hoverAt) requestAnimationFrame(() => { const q = hoverAt; hoverAt = null; if (q && !ptr.size) hoverLine(q); }); hoverAt = e; } else hideTip(); return; }
   if (!moved && ptr.size === 1 && e.pointerType !== "mouse" && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 7) return;   // a finger is never quite still
@@ -914,13 +915,13 @@ const wholeNetwork = () => { before = null; hideTip(); if (narrow.matches && sti
 const drop = e => { const tap = e.type === "pointerup" && e.pointerType !== "mouse" && ptr.size === 1 && !moved; ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) map.classList.remove("drag");
   if (tap) { const twice = e.timeStamp - lastTap < 320; lastTap = twice ? 0 : e.timeStamp; if (twice) wholeNetwork(); else if (pinTip(e)) onPin = true; else hoverLine(e); }
   else if (e.type === "pointerup" && e.pointerType === "mouse" && !e.button && !moved && !ptr.size && !e.target.closest("button,a,#legend")) { const m = map.getBoundingClientRect(), v = pinNear(e.clientX - m.left, e.clientY - m.top, 13); if (v) { onPin = true; readEvent(v); } }
-  else if (moved && !ptr.size && !follow && narrow.matches && view.s <= fitTarget(boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))).s * 1.05) wholeNetwork();   // phones have no buttons: zooming all the way out shows the whole network again
+  else if (moved && !ptr.size && !follow && narrow.matches) { const b = boundsOf(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; })), t = fitTarget(b); if (view.s <= t.s * 1.05 && (b[3] - b[1]) * t.s <= H) wholeNetwork(); }   // phones have no buttons: zooming all the way out shows the whole network again
 };
 map.addEventListener("pointerup", drop); map.addEventListener("pointercancel", drop); map.addEventListener("pointerleave", e => { if (e.pointerType !== "mouse") return; hoverAt = null; hideTip(); });   // a finger leaves as soon as it is lifted: the box it opened stays until the next touch
 $("#zin").onclick = () => zoomAt(W / 2, H / 2, 1.5); $("#zout").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $("#fit").onclick = wholeNetwork; $("#notes").onclick = () => showNotes(!notes, true);
 
 /* ---------- start ---------- */
-new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { Object.assign(view, overview(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))); } paint(); layoutCallouts(); }).observe(map);
+new ResizeObserver(() => { const w = map.clientWidth, h = map.clientHeight; if (!w || !h || w === W && h === H) return; W = w; H = h; if (follow) { cancelAnimationFrame(anim); aim = null; Object.assign(view, overview(segs.filter(s => { const t = stateAt(s, year); return t.live || t.gone; }))); } paint(); layoutCallouts(); }).observe(map);
 new ResizeObserver(drawBars).observe(track);
 try { fold(localStorage.getItem("folded") === "1"); showNotes(localStorage.getItem("notes") !== "0"); } catch { fold(false); showNotes(true); }
 readColors(); W = map.clientWidth; H = map.clientHeight;
@@ -930,7 +931,7 @@ const arrange = () => { placeLegend();
   if (narrow.matches) { $("#view-lines").before($("#totals")); $("#view-lines").after($("#more"), $("#key")); $("#view-all").before($("#changes-title"), $("#changes"), $("#quiet"), $("#loops")); $("#view-about").before($(".lang")); }
   else $(".top").append($(".lang")), $("#view-year").append(...["totals", "changes-title", "changes", "quiet", "loops", "more", "key"].map(k => $("#" + k)));
 };
-narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); layoutCallouts(); }); arrange();
+narrow.addEventListener("change", () => { arrange(); drawBars(); drawPanel(); if (sticky) rowOf(sticky)?.classList.add("on"); layoutCallouts(); }); arrange();
 const h = +location.hash.slice(1); go(h >= Y0 && h <= Y1 ? h : Y0, { force: true }); drawBars();
 loadBackground();
 (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) { for (const [, b] of BLOCKS) wantBlocks(b); for (const f of ["town", "roads", "streets"]) need(f).catch(() => {}); } }, { timeout: 6000 });   // the other periods, once the page is ready

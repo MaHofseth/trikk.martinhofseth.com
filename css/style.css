@@ -94,7 +94,7 @@ a{color:var(--link)}
 .pic{margin:2px 0 6px;color:var(--ink2)} .pic svg{display:block;max-width:100%;height:auto}
 .look{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:6px} .look .pic{margin:2px 0 0;min-width:0}
 .photo{flex:none;display:flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:13px;line-height:18px;text-decoration:none;white-space:nowrap} .photo:hover{background:var(--hover)} .photo svg,.shut svg{fill:none;stroke:currentColor;stroke-width:1.5}
-#photo{width:min(960px,calc(100vw - 32px),calc((100dvh - 190px)*var(--fit,1.6)));max-width:none;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--panel);color:var(--ink);box-shadow:0 8px 40px rgb(0 0 0/.45)} #photo::backdrop{background:rgb(0 0 0/.7)}
+#photo{width:min(960px,calc(100vw - 32px),calc((100dvh - 190px)*var(--fit,1.6)));max-width:none;padding:0;border:0;border-radius:10px;overflow:auto;background:var(--panel);color:var(--ink);box-shadow:0 8px 40px rgb(0 0 0/.45)} #photo::backdrop{background:rgb(0 0 0/.7)}
 .shot{position:relative;aspect-ratio:var(--ratio);background:var(--hover);display:grid;place-items:center} .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .2s} .shot.ready img{opacity:1} .shot p{color:var(--ink2)}
 .cap{padding:14px 20px 18px} .cap h2{margin:0;font-size:17px} .cap p{margin:2px 0 6px;font-size:14px} .cap small{font-size:12.5px;color:var(--ink2)} .cap a{color:inherit}
 .shut{position:absolute;z-index:1;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:rgb(0 0 0/.6);color:#fff;font-size:26px;line-height:1} .shut:hover{background:#000}
@@ -184,7 +184,7 @@ a{color:var(--link)}
 #legend small{display:block;max-width:190px;font-size:11px;line-height:14px;color:var(--ink2)}
 @media (min-width:821px) and (max-height:760px){.folded #legend small{display:none}}   /* low windows: only the names */
 #step,#down{display:none}
-#credit{position:absolute;right:8px;bottom:5px;max-width:calc(100% - 262px);text-align:right;font-size:11px;color:var(--ink2);text-shadow:0 0 3px var(--land)} #credit a{color:inherit}
+#credit{position:absolute;right:8px;bottom:5px;max-width:calc(100% - 262px);text-align:right;font-size:11px;color:var(--ink2);background:color-mix(in srgb,var(--panel) 75%,transparent);border-radius:5px;padding:1px 6px} #credit a{color:inherit}
 #tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--panel);border-radius:7px;padding:7px 11px;font-size:13px;line-height:1.4;max-width:270px;z-index:5} #tip b{display:block}
 
 /* timeline */
@@ -214,10 +214,10 @@ a{color:var(--link)}
   #app:not([data-tab=lines]) :is(#totals,#more,#key),#app:not([data-tab=all]) :is(#changes-title,#changes,#quiet,#loops){display:none}
   #app{--safe:env(safe-area-inset-bottom,0px);--head:50px;--pop:36px;--year:calc(72px + var(--pop));--time:calc(63px + var(--safe))}   /* fixed heights: the map gets the rest of the first screen */
   /* the tabs lie on top of the timeline, and both stay at the bottom of the window. --safe is the iPhone's home bar */
-  #panel header{order:5;position:sticky;bottom:var(--time);z-index:4;box-sizing:border-box;height:var(--head);padding-block:0;margin-top:auto;border:0;border-top:1px solid var(--line);background:var(--panel)} .tabs{height:100%} .tabs button{padding:0;border:0;border-top:2px solid transparent;margin:-1px 0 0;-webkit-tap-highlight-color:transparent}
+  #panel header{order:5;position:sticky;bottom:var(--time);z-index:4;box-sizing:border-box;height:var(--head);padding-block:0;margin-top:auto;border:0;border-top:1px solid var(--line);background:var(--panel)} .tabs{height:100%} .tabs button{position:relative} .tabs button::after{content:"";position:absolute;inset:0 -10px} .tabs button:last-child::after{right:0} .tabs{overflow:auto hidden;scrollbar-width:none;margin-top:-1px;padding-top:1px} .tabs button{padding:0;border:0;border-top:2px solid transparent;margin:-1px 0 0;-webkit-tap-highlight-color:transparent}
   .reading #panel header{bottom:0;height:calc(var(--head) + var(--safe));padding-bottom:var(--safe)}   /* no timeline here */
   .top{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* the title is only for screen readers here, and the language choice is in "Om" */
-  .yearhead{--yearcol:82px} .yearhead{gap:0 16px;padding-block:0;height:var(--year);min-height:0;grid-template-rows:minmax(0,1fr) var(--pop);align-items:center;align-content:stretch} #year{font-size:56px;margin-left:-2px} #pop{box-sizing:border-box;height:var(--pop);margin-top:0;padding-block:0;align-items:center} #pop small{line-height:20px} #era-text{display:block;text-wrap:balance;text-box:trim-end cap alphabetic}
+  .yearhead{--yearcol:82px} .yearhead{gap:0 16px;padding-block:0;height:auto;min-height:var(--year);grid-template:minmax(0,1fr) minmax(var(--pop),auto)/minmax(var(--yearcol),max-content) 1fr;align-items:center;align-content:stretch} #year{font-size:56px;margin-left:-2px} #pop{box-sizing:border-box;height:auto;min-height:var(--pop);margin-top:0;padding-block:0;align-items:center} #pop small{line-height:20px} #era-text{display:block;text-wrap:balance;text-box:trim-end cap alphabetic}
   /* "Kart" fills the window and does not scroll, so a finger moves the map. The tabs with text under the map let some of it show (svh: the height stays put while the browser's address bar slides in and out). */
   #map{order:1;flex:none;height:max(240px,calc(100dvh - var(--head) - var(--year) - var(--time)));border-top:1px solid var(--line)}
   #app:not([data-tab=year]) #map{height:max(200px,calc(100svh - var(--head) - var(--year) - var(--time) - 160px));touch-action:pan-y} #app #map.free{touch-action:none}   /* a swipe scrolls the page until the reader has zoomed in */
@@ -247,8 +247,10 @@ a{color:var(--link)}
 @media (max-width:820px){.kinds button{padding:9px 8px} .yearhead>#sparks{height:calc(100% - var(--pop,0px))} #year.hat::before{width:.3em;height:.36em}}
 @media (min-width:360px) and (max-width:820px){#totals{grid-template-columns:repeat(2,minmax(max-content,1fr))}}
 @media (max-width:405px){#totals{column-gap:12px} .tot,.tot.part{grid-template-columns:18px 1fr auto;gap:5px;font-size:12.5px} .tot svg{width:18px}}
-@media (max-width:389px){#panel header,#panel section,.yearhead,#time{padding-inline:16px} #panel>:is(#totals,#more,#key,#changes-title,#changes,#quiet,#loops,.lang){margin-inline:16px} .tabs{gap:6px;font-size:13px} .yearhead{--yearcol:75px} #pop{margin-inline:-16px;padding-inline:16px} #year{font-size:51px} .era{font-size:12px} .era strong{font-size:13px}}
+@media (max-width:389px){#quiet h2{margin-inline:-16px;padding-inline:16px} #panel header,#panel section,.yearhead,#time{padding-inline:16px} #panel>:is(#totals,#more,#key,#changes-title,#changes,#quiet,#loops,.lang){margin-inline:16px} .tabs{gap:6px;font-size:13px} .yearhead{--yearcol:75px} #pop{margin-inline:-16px;padding-inline:16px} #year{font-size:51px} .era{font-size:12px} .era strong{font-size:13px}}
 @media (max-width:369px){#app[data-tab=lines] #down{right:auto;left:8px;bottom:28px;width:40px;height:40px} #step{right:8px;bottom:8px} #step button{width:40px;height:40px}}   /* no room for all three in a row */
 @media (max-width:359px){#app{--year:calc(84px + var(--pop))}}
-@media (max-width:820px) and (max-height:480px){#app #map{touch-action:pan-y} #app{--pop:0px} #pop{display:none}}   /* a phone on its side: the page is taller than the window */
+@media (max-width:820px) and (max-height:480px){#app #map{touch-action:pan-y} #app{--pop:0px} #pop{display:none} #app[data-tab] #map{height:max(150px,calc(100dvh - var(--head) - var(--year) - var(--time)))}}   /* a phone on its side: the page is taller than the window */
 @media (prefers-reduced-motion:reduce){.seg.new .halo.go,#down svg{animation:none}}
+
+@media (max-height:480px) and (orientation:landscape){#photo{width:min(calc(100vw - 32px),calc((100dvh - 40px)*var(--fit,1.6) + 250px))} #photo[open]{display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:center} .shot{max-height:calc(100dvh - 40px)} .cap{padding-top:56px;align-self:start}}   /* a phone on its side: the text beside the photo */

@@ -19,7 +19,7 @@
 #net .seg.suburban:where(:not(.all,.depot,.loop)){--w:7.4px;--e:2.3px}   /* yellow on dark looks wider than it is, so the edge gets a little more room */
 #tip{background:#262626; color:var(--ink); box-shadow:0 0 0 1px #484848,0 4px 16px rgb(0 0 0/.4)}}
 *{box-sizing:border-box;touch-action:manipulation}   /* no zoom on a double tap; two fingers still zoom. The map sets its own */
-html,body{margin:0;height:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%} html,body{margin:0;height:100%}
 body{font:15px/1.5 var(--txt);color:var(--ink);background:var(--panel);-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--link);outline-offset:2px;border-radius:4px}
@@ -94,7 +94,7 @@ a{color:var(--link)}
 .pic{margin:2px 0 6px;color:var(--ink2)} .pic svg{display:block;max-width:100%;height:auto}
 .look{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:6px} .look .pic{margin:2px 0 0;min-width:0}
 .photo{flex:none;display:flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:13px;line-height:18px;text-decoration:none;white-space:nowrap} .photo:hover{background:var(--hover)} .photo svg,.shut svg{fill:none;stroke:currentColor;stroke-width:1.5}
-#photo{width:min(960px,calc(100vw - 32px),calc((100dvh - 190px)*var(--fit,1.6)));max-width:none;padding:0;border:0;border-radius:10px;overflow:auto;background:var(--panel);color:var(--ink);box-shadow:0 8px 40px rgb(0 0 0/.45)} #photo::backdrop{background:rgb(0 0 0/.7)}
+#photo{width:min(960px,calc(100vw - 32px),calc((100dvh - 190px)*var(--fit,1.6)));max-width:none;padding:0;border:0;border-radius:10px;overflow:auto;background:var(--panel);color:var(--ink);box-shadow:0 8px 40px rgb(0 0 0/.45)} #photo:focus{outline:0} #photo::backdrop{background:rgb(0 0 0/.7)}
 .shot{position:relative;aspect-ratio:var(--ratio);background:var(--hover);display:grid;place-items:center} .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .2s} .shot.ready img{opacity:1} .shot p{color:var(--ink2)}
 .cap{padding:14px 20px 18px} .cap h2{margin:0;font-size:17px} .cap p{margin:2px 0 6px;font-size:14px} .cap small{font-size:12.5px;color:var(--ink2)} .cap a{color:inherit}
 .shut{position:absolute;z-index:1;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:rgb(0 0 0/.6);color:#fff;font-size:26px;line-height:1} .shut:hover{background:#000}
@@ -254,3 +254,4 @@ a{color:var(--link)}
 @media (prefers-reduced-motion:reduce){.seg.new .halo.go,#down svg{animation:none}}
 
 @media (max-height:480px) and (orientation:landscape){#photo{width:min(calc(100vw - 32px),calc((100dvh - 40px)*var(--fit,1.6) + 250px))} #photo[open]{display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:center} .shot{max-height:calc(100dvh - 40px)} .cap{padding-top:56px;align-self:start}}   /* a phone on its side: the text beside the photo */
+@media (min-width:821px) and (max-height:480px){body{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)} #app:not(.folded) #panel{overflow-y:auto} #app:not(.folded) #panel>*{flex:none} #app:not(.folded) #panel section{overflow:visible} #app:not(.folded) #legend{display:none}}   /* a large phone on its side: beside the camera, and the whole column scrolls */

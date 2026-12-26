@@ -206,6 +206,8 @@ function drawLimits(z) {
   if (limitPath.key !== key) { const p = new Path2D(); for (const r of on) p.addPath(r.p()); limitPath = { key, p }; }
   ctx.save(); for (const [c, w, a, dash] of [[openLand(), 4.5, .8, []], [C.limit, 1.6, 1, [8, 5]]]) { ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.globalAlpha = a; ctx.setLineDash(dash.map(d => d * px)); ctx.stroke(limitPath.p); } ctx.restore();
 }
+/* Before 1970 the yellow fields lie under the old maps, and that takes a little blue out of the water there. The drawn sea around the maps gets the same colour, or the edge of a map shows as a line across the fjord. */
+const besideField = () => { const a = rgb2(C.water), b = rgb2(C.field); return `rgb(${a.map((v, i) => Math[dark.matches ? "max" : "min"](v, b[i])).join()})`; }, rgb2 = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 function drawBase(v) {
   const dpr = slow ? Math.min(1.5, dprNow()) : dprNow(), s = v.s, z = v.z, px = 1 / z, e = EDGE_PX(), w = W + 2 * e, h = H + 2 * e;
   sizeTo(canvas, Math.round(w * dpr), Math.round(h * dpr)); canvas.style.cssText = `left:${-e}px;top:${-e}px;width:${w}px;height:${h}px`;
@@ -216,7 +218,7 @@ function drawBase(v) {
   const over = tint && fadeAt(z) > 0, town = !over && blocks[blocksAt(year)];
   const fine = closeUp(z, v) && ROADS.park; if (fine) { P.park1 = ROADS.park; P.lakes1 = ROADS.lakes; P.river1 = ROADS.river; } const out = taller(s, h) ? "O" : null; const ground = () => { if (year < 1970) drawEarly(z); else { fill("wood", C.wood); if (out) fill("woodO", C.wood); drawTown(z); fill(fine ? "park1" : "park", C.park); } ctx.fillStyle = C.park; for (const r of then("garden")) ctx.fill(r.p(), "evenodd"); }; if (over) townTint = year < 1970 ? UNDER : year < 1979 ? UNDER70 : 0; ground(); townTint = null; if (town) { ctx.fillStyle = C.block; ctx.fill(town(), "evenodd"); } const flat = (c, f) => { sizeTo(c, canvas.width, canvas.height); const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, c.width, c.height); f(g); return c; }, dry = over && flat(drySheet, g => g.drawImage(canvas, 0, 0));   // land, woods and parks before any water is drawn
   if (over) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = openLand(); ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); ground(); }   // and once more for the places outside the old maps
-  fill("sea", C.water); if (out) { fill("seaO", C.water); fill("lakesO", C.water); } fill(fine ? "lakes1" : "lakes", C.water); ctx.fillStyle = C.water; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river && !over) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * z * 1.6));
+  const sea = year < 1970 ? besideField() : C.water; fill("sea", sea); if (out) { fill("seaO", sea); fill("lakesO", sea); } fill(fine ? "lakes1" : "lakes", sea); ctx.fillStyle = sea; for (const r of then("sea")) ctx.fill(r.p(), "evenodd"); if (P.river && !over) line(fine ? "river1" : "river", C.water, Math.max(1.4, 9 * z * 1.6));
   const there = 1 - farOut(z) * (1 - Math.min(1, (year - 1969) / 16));   // the drawn streets start in 1970. Zoomed out they come in little by little until 1985, or the city would seem to change overnight
   if (year >= 1970 && there > 0 && !inSheet(s, v)) {
     const x0 = v.x - w / 2 / s, x1 = v.x + w / 2 / s, y0 = v.y - h / 2 / s, y1 = v.y + h / 2 / s; ctx.strokeStyle = C.road;
@@ -377,8 +379,11 @@ function fitTarget(b, pad = W < 620 ? .06 : .13, maxS = .42) {
 /* What lies over the left side of the map: the legend in the lower corner or, when the panel is folded, the card with the year and the legend in the upper one. [width, height, upper corner?] */
 const cornerBox = () => { const up = folded(), box = $(up ? "#panel" : "#legend"); return narrow.matches || !box.offsetWidth ? null : [box.offsetWidth + 20, box.offsetHeight + 20, up]; };
 /* The whole network in view, clear of that box: moved a little, or a bit smaller when that is not enough. */
+/* Phones: do the buttons in the lower corner lie over part of the network in this view? */
+const underButtons = (list, v) => narrow.matches && ["#step", "#down"].some(k => { const b = $(k).getBoundingClientRect(), m = map.getBoundingClientRect(); return b.width && list.some(s => s.p.some(([x, y]) => { const X = (x - v.x) * v.s + W / 2 + m.left, Y = (y - v.y) * v.s + H / 2 + m.top; return X > b.left - 8 && X < b.right + 8 && Y > b.top - 8 && Y < b.bottom + 8; })); });
 function overview(list) {
-  const t = fitTarget(boundsOf(list)), box = cornerBox(); if (!box) return t;
+  const t = fitTarget(boundsOf(list)), box = cornerBox();
+  if (!box) { if (!underButtons(list, t)) return t; const b = boundsOf(list), low = $("#step").offsetHeight + 14, s = Math.max(minS(), Math.min(t.s, (H - low) * .9 / (b[3] - b[1]))); return { x: t.x, y: t.y + low / 2 / s, s }; }
   const b = boundsOf(list), lw = box[0] + 14, lh = box[1] + 14, up = box[2], pts = list.flatMap(s => s.p), M = 34; let best = null;   // in small windows: the place that hides the least
   for (const k of [1, .94, .88, .82, .76, .7, .64, .58, .52]) {
     const s = Math.max(minS(), t.s * k); best = null; const right = W / 2 - (b[2] - t.x) * s - M, free = up ? H / 2 - (b[3] - t.y) * s - M : H / 2 + (b[1] - t.y) * s - M, hidden = (dx, dy) => pts.filter(([x, y]) => { const v = (y - t.y) * s + H / 2; return (x - t.x) * s + W / 2 + dx < lw && (up ? v + dy < lh : v - dy > H - lh); }).length, ways = [];
@@ -389,7 +394,7 @@ function overview(list) {
   return best || t;
 }
 /* Is part of the network under it now? */
-const covered = list => { const box = cornerBox(); return !!box && list.some(s => s.p.some(p => { const [x, y] = toScreen(...p); return x < box[0] && (box[2] ? y < box[1] : y > H - box[1]); })); };
+const covered = list => { const box = cornerBox(); return underButtons(list, view) || !!box && list.some(s => s.p.some(p => { const [x, y] = toScreen(...p); return x < box[0] && (box[2] ? y < box[1] : y > H - box[1]); })); };
 function flyTo(t, ms = 650) {
   cancelAnimationFrame(anim); if (calm.matches || document.hidden || !ms) { Object.assign(view, t); paint(); layoutCallouts(); return; }
   const a = { ...view }, t0 = performance.now(); callouts.style.opacity = 0; Object.assign(view, t); clampView(); aim = { ...view }; Object.assign(view, a);
@@ -562,7 +567,11 @@ function setLine(l) {
 }
 let wasFollowing = true;
 /* The whole route in view, below the box with its name. */
-function fitLine(parts) { const b = boundsOf(parts), top = $("#picked").offsetHeight + 14, t = fitTarget(b, W < 620 ? .1 : .13, .5); t.s = Math.max(minS(), Math.min(t.s, (H - top) * .84 / Math.max(300, b[3] - b[1]))); t.y -= top / 2 / t.s; return t; }
+function fitLine(parts) {
+  const b = boundsOf(parts), pad = W < 620 ? .1 : .13, top = $("#picked").offsetHeight + 14, low = narrow.matches ? $("#step").offsetHeight + 14 : 0, box = cornerBox();
+  const fit = left => { const s = Math.max(minS(), Math.min(.5, (W - left) * (1 - 2 * pad) / Math.max(300, b[2] - b[0]), (H - top - low) * (low ? .9 : .84) / Math.max(300, b[3] - b[1]))); return { x: (b[0] + b[2]) / 2 - left / 2 / s, y: (b[1] + b[3]) / 2 - (top - low) / 2 / s, s }; }, t = fit(0);
+  return box && parts.some(q => q.p.some(([x, y]) => { const v = (y - t.y) * t.s + H / 2; return (x - t.x) * t.s + W / 2 < box[0] && (box[2] ? v < box[1] : v > H - box[1]); })) ? fit(box[0]) : t;   // clear of the legend and the card with the year, and on phones of the buttons
+}
 function pickLine(l) {
   if (l && sameLine(l, line)) l = null; if (!l && !line) return;
   if (l && !line) wasFollowing = before ? before.follow : follow; sticky = before = null; document.querySelectorAll(".ev.on").forEach(x => x.classList.remove("on")); setFocus(null); hideTip();
@@ -773,7 +782,7 @@ const carSwatch = m => { if (!RAN[m]) return swatch(m); const c = RAN[m].find(([
 const CAMERA = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7 5l1-1.8h4L13 5h3.2A1.3 1.3 0 0 1 17.5 6.300v8.400a1.3 1.3 0 0 1-1.3 1.300H3.800a1.3 1.3 0 0 1-1.3-1.300V6.300A1.3 1.3 0 0 1 3.8 5z"/><circle cx="10" cy="10.3" r="2.9"/></svg>';
 function photoButton(id, name) {
   const p = N.photos[id]; if (!p) return null;
-  const b = p.link ? el("a", { className: "photo", href: p.link, target: "_blank", rel: "noopener", title: X.photos[id] + ". " + T.photoAt(p.site) }) : el("button", { className: "photo", onclick: () => showPhoto(id, name) });
+  const b = p.link ? el("a", { className: "photo", href: p.link, target: "_blank", rel: "noopener", title: X.photos[id].replace(/\.$/, "") + ". " + T.photoAt(p.site) }) : el("button", { className: "photo", onclick: () => showPhoto(id, name) });
   b.innerHTML = CAMERA; b.append(T.photo + (p.link ? " ↗" : "")); b.setAttribute("aria-label", `${T.photo}: ${name}` + (p.link ? `. ${T.photoAt(p.site)}` : "")); return b;
 }
 function showPhoto(id, name) {
@@ -782,7 +791,7 @@ function showPhoto(id, name) {
   const link = (u, t) => u ? el("a", { href: u, target: "_blank", rel: "noopener", textContent: t }) : t;
   d.replaceChildren(el("button", { className: "shut", ariaLabel: T.closePhoto, textContent: "×", onclick: () => d.close() }), box,
     el("div", { className: "cap" }, el("h2", { textContent: name }), el("p", { textContent: X.photos[id] }), el("small", {}, T.photoBy, link(p.page, p.by.replace("Unknown author", T.photoUnknown)), " · ", link(p.licUrl, T.licence[p.lic] || p.lic))));
-  d.setAttribute("aria-label", name); d.showModal();
+  d.setAttribute("aria-label", name); d.tabIndex = -1; d.showModal(); d.focus();
 }
 $("#photo").onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };   // a click beside the photo closes it
 $("#photo").onclose = e => e.currentTarget.replaceChildren();
@@ -848,7 +857,7 @@ function fillTab() {
 }
 const TABS = ["year", "lines", "cars", "all", "about"];
 let aboutAt = 0, picked = null;   // phones: how far down "Om" was read, and the change that was last picked in the list, with its height in the window
-function tab(id) { hideTip(); const again = id === open, before = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if ((id === "lines") !== before) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
+function tab(id) { hideTip(); const again = id === open, wasLines = open === "lines"; if (narrow.matches && open === "about") aboutAt = scrollY; open = id; if (id === "lines" && sticky) { sticky = before = null; for (const x of document.querySelectorAll(".ev.on")) x.classList.remove("on"); setFocus(null); } fillTab(); for (const k of TABS) { const on = k === id; $("#tab-" + k).setAttribute("aria-selected", on); $("#tab-" + k).tabIndex = on ? 0 : -1; $("#view-" + k).hidden = !on; } $("#app").classList.toggle("reading", id === "all" || id === "about"); $("#app").dataset.tab = id; if ((id === "lines") !== wasLines) { drawNetwork(); drawLegend(); paint(); layoutCallouts(); } else if (!again && !narrow.matches) layoutCallouts();  if (narrow.matches) { const back = !again && (id === "about" ? aboutAt : id === "all" && picked?.y === year ? picked.from.getBoundingClientRect().top + scrollY - picked.top : 0); scrollTo(0, back || 0); } }   // these two are about all years: phones hide the map and the timeline
 for (const k of TABS) $("#tab-" + k).onclick = () => tab(k);
 $(".tabs").onkeydown = e => { const o = TABS, i = o.findIndex(k => $("#tab-" + k) === document.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (i < 0 || !n) return; const k = o[(i + n + o.length) % o.length]; tab(k); $("#tab-" + k).focus(); e.stopPropagation(); };
 /* Two groups: what the lines are, and what happened to them. */
@@ -992,7 +1001,7 @@ function findPlace() {
   paint(); placed = []; layoutCallouts();
   const down = () => { if (open !== q.tab) return; $("#view-" + open).scrollTop = q.top; if (narrow.matches) scrollTo(0, q.down); }; down(); requestAnimationFrame(down); if (q.tab === "cars") need("cars").then(() => requestAnimationFrame(down), () => {});   // the pictures of the cars come a little later
 }
-history.scrollRestoration = "manual"; findPlace(); placeFound = true; addEventListener("pagehide", keepPlace); document.addEventListener("visibilitychange", () => { if (document.hidden) keepPlace(); });
+history.scrollRestoration = "manual"; findPlace(); placeFound = true; let leftAt = 0; addEventListener("pagehide", () => { leftAt = scrollY; keepPlace(); }); addEventListener("pageshow", e => { if (e.persisted) scrollTo(0, leftAt); }); document.addEventListener("visibilitychange", () => { if (document.hidden) keepPlace(); });
 loadBackground();
 setTimeout(later, 1000, () => { if (!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType)) for (const f of ["town", "roads", "streets"]) need(f).catch(() => {}); });   // the other periods, once the page is ready
 window.OSLO = { go, stateAt, segs, perYear, view };
